@@ -51,6 +51,7 @@ PlasmoidItem {
         samples: root.samples
         accentColor: root.accentColor
         onRefreshRequested: root.refresh()
+        onKeyRequested: root.storeKey()
     }
 
     // Manual refresh only: the Refresh button in the popup is the
@@ -96,7 +97,27 @@ PlasmoidItem {
         loadTimer.restart();
     }
 
+    function storeKey() {
+        if (loading) {
+            return;
+        }
+        loading = true;
+        errorText = "";
+        var scriptPath = decodeURIComponent(Qt.resolvedUrl("../code/fetch_quota.py").toString().replace("file://", ""));
+        execSource.connectSource("python3 " + scriptPath + " --store-clipboard");
+        loadTimer.restart();
+    }
+
     function applyData(data) {
+        if (data && data.action === "store") {
+            if (data.ok) {
+                errorText = "";
+                refresh();
+            } else {
+                errorText = data.error ? String(data.error) : i18n("Key import failed");
+            }
+            return;
+        }
         if (!data || !data.ok) {
             errorText = (data && data.error) ? String(data.error) : i18n("Quota fetch failed");
             return;

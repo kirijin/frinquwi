@@ -3,13 +3,13 @@
     "KPlugin": {
         "Id": "freeinferencequota",
         "Name": "FreeInference Quota",
-        "Description": "Daily FreeInference quota remaining ($). Panel shows only the number; click for details. Refreshes only via the popup Refresh button.",
+        "Description": "Daily FreeInference quota remaining ($). Panel shows only the number; click for details. Manual refresh only; API key imported via popup key button.",
         "Icon": "utilities-system-monitor-symbolic",
         "Authors": [
             { "Name": "Pavel" }
         ],
         "License": "GPL-3.0-or-later",
-        "Version": "0.1.15"
+        "Version": "0.1.17"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainCategory": "Miscellaneous"

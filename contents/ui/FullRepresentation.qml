@@ -26,6 +26,7 @@ Item {
     property real nowMs: Date.now() // real, not int: epoch ms overflows int32
 
     signal refreshRequested
+    signal keyRequested
 
     implicitWidth: Kirigami.Units.gridUnit * 24
     implicitHeight: Kirigami.Units.gridUnit * 19
@@ -224,6 +225,14 @@ Item {
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            PlasmaComponents.ToolButton {
+                icon.name: "dialog-password"
+                Layout.preferredWidth: Kirigami.Units.gridUnit
+                Layout.preferredHeight: Kirigami.Units.gridUnit
+                enabled: !full.loading
+                onClicked: full.keyRequested()
             }
         }
     }
