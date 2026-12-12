@@ -65,7 +65,7 @@ width is TextMetrics-fixed (widest case $40.00) plus 1x theme spacing total.
 - Big remaining $, percent left (colored by state)
 - Quota bar (red < 20% left, amber < 50%, green otherwise)
 - Rows: daily limit, spent, remaining, scope/window,
-  reset time (local), live reset countdown, last ping cost/tokens
+  reset time (local), live reset countdown, probe ping cost/tokens
 - Sample bars: remaining recorded at each refresh (last 48)
 - Key button (bottom-right): import API key from clipboard
 - Errors inline; stale value stays visible on failure

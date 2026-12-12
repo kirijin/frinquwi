@@ -63,8 +63,8 @@ Item {
         [i18n("Scope / window"), (scope || "?") + " / " + (window || "?")],
         [i18n("Resets at"), isNaN(resetDate().getTime()) ? "--" : Qt.formatDateTime(resetDate(), "yyyy-MM-dd HH:mm")],
         [i18n("Reset in"), countdownText()],
-        [i18n("Last ping cost"), lastCost >= 0 ? "$" + lastCost.toFixed(6) : "--"],
-        [i18n("Last ping tokens"), lastTokens >= 0 ? String(lastTokens) : "--"]
+        [i18n("Probe ping cost"), lastCost >= 0 ? "$" + lastCost.toFixed(6) : "--"],
+        [i18n("Probe ping tokens"), lastTokens >= 0 ? String(lastTokens) : "--"]
     ]
 
     Timer {
@@ -227,10 +227,9 @@ Item {
                 Layout.fillWidth: true
             }
 
-            PlasmaComponents.ToolButton {
+            PlasmaComponents.Button {
                 icon.name: "dialog-password"
-                Layout.preferredWidth: Kirigami.Units.gridUnit
-                Layout.preferredHeight: Kirigami.Units.gridUnit
+                text: ""
                 enabled: !full.loading
                 onClicked: full.keyRequested()
             }
