@@ -1,0 +1,94 @@
+# FreeInference Quota (Plasma 6 plasmoid)
+
+Panel: only the number — `$[remaining_usd]`, e.g. `$8.02`.
+Popup (click): everything else, with visual indicators.
+
+## Data source
+
+The provider returns `usage.quota` (remaining / spent / limit /
+reset_at / scope / window) inside every `/v1/chat/completions`
+response. `contents/code/fetch_quota.py` resolves the `hyi-` key
+from `~/.hermes/.env` (first match), falling back to
+`~/.config/frs/.env`, then `~/Downloads/api.md`; sends one
+`max_tokens=1` ping (~$0.000005) and prints normalized JSON.
+The key is never copied into the plasmoid or printed.
+
+Dashboard session endpoints (`/user/usage` etc.) are deliberately
+not used: they require a browser session cookie, not the API key.
+
+## Importing your own API key
+
+No key ships with this repo. Bring your own:
+
+1. Register at https://freeinference.org and open the dashboard's
+   API Keys page. Create a key — it starts with `hyi-`.
+2. Put the key in one of these files (checked in this order,
+   first `hyi-` value wins):
+
+   Option A — env file:
+
+   ```sh
+   mkdir -p ~/.config/frs
+   printf 'GLM_API_KEY=hyi-your-key-here\n' >> ~/.config/frs/.env
+   chmod 600 ~/.config/frs/.env
+   ```
+
+   Option B — plain key file (single line, nothing else):
+
+   ```sh
+   printf 'hyi-your-key-here\n' > ~/Downloads/api.md
+   ```
+
+   `~/.hermes/.env` with a `GLM_API_KEY=hyi-...` line also works
+   and takes precedence over both.
+
+3. Verify (costs one ~$0.000005 ping):
+
+   ```sh
+   python3 contents/code/fetch_quota.py
+   ```
+
+   One JSON line with `"ok": true` and `remaining_usd` = healthy.
+
+Security: the helper reads the key at runtime only, never prints
+it, and the widget never persists it. Never commit `.env` files
+or `api.md` — `.gitignore` in this repo covers them anyway.
+
+## Refresh policy
+
+Manual only. No timers poll the provider, and opening the popup
+never refreshes. The Refresh button in the popup is the single
+trigger. The panel number is served from the last cached value
+(persisted in plasmoid config) until the next refresh. Compact
+width is TextMetrics-fixed (widest case $40.00) plus 1x theme spacing total.
+
+## Popup contents
+
+- Big remaining $, percent left (colored by state)
+- Quota bar (red < 20% left, amber < 50%, green otherwise)
+- Rows: daily limit, spent, remaining, scope/window,
+  reset time (local), live reset countdown, last ping cost/tokens
+- Sample bars: remaining recorded at each refresh (last 48)
+- Errors inline; stale value stays visible on failure
+
+## Install
+
+```sh
+kpackagetool6 -t Plasma/Applet -i ~/src/freeinference-quota
+# update:
+kpackagetool6 -t Plasma/Applet -u ~/src/freeinference-quota
+```
+
+Then add "FreeInference Quota" from the widget picker.
+
+## Verify helper alone
+
+```sh
+python3 ~/src/freeinference-quota/contents/code/fetch_quota.py
+```
+
+Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
+
+Status: v0.1.15, built 2026-12-12, live-verified on the panel
+by the user (compact sizing, popup, countdown). Errors, if any:
+`journalctl --user -u plasma-plasmashell.service -f -o cat`

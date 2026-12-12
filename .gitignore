@@ -1,0 +1,5 @@
+# credential material — never commit
+.env
+api.md
+*.key
+__pycache__/
