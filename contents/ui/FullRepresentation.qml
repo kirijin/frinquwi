@@ -228,7 +228,7 @@ Item {
             }
 
             PlasmaComponents.Button {
-                icon.name: "dialog-password"
+                icon.name: "key-enter-symbolic"
                 text: ""
                 enabled: !full.loading
                 onClicked: full.keyRequested()
