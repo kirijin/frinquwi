@@ -1,0 +1,40 @@
+name: verify
+
+on: [push, pull_request]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python syntax
+        run: python3 -m py_compile contents/code/fetch_quota.py
+
+      - name: Metadata and config parse
+        run: |
+          # Own-repo config only (trusted input, parsed in CI).
+          python3 -c "import json,xml.etree.ElementTree as ET; json.load(open('metadata.json')); ET.parse('contents/config/main.xml'); print('parse ok')"
+
+      - name: Forbidden patterns (regression guards)
+        run: |
+          ! grep -rnE 'PlasmaCore\.DataSource|Kirigami\.Label|Kirigami\.Separator|fontSizeH1|fontSizeLarge|iconSizeSmall|property int nowMs|Plasmoid\.toolTip|key-enter-symbolic|GLM_API_KEY|api\.md|Downloads' contents README.md metadata.json
+          ! grep -rnE '\bfrs\b|hermes' contents README.md metadata.json .gitignore
+          ! grep -rnE 'hyi-[A-Za-z0-9_-]{15,}' . --exclude-dir=.git --exclude=verify.yml
+
+      - name: Helper store/find roundtrip (temp XDG)
+        run: |
+          export XDG_CONFIG_HOME="$(mktemp -d)"
+          python3 - <<'PY'
+          import importlib.util, os, stat
+          spec = importlib.util.spec_from_file_location("fq", "contents/code/fetch_quota.py")
+          fq = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(fq)
+          assert fq.find_key() == ""
+          assert fq.store_key("hyi-testfakevalue1234567890")
+          assert stat.S_IMODE(os.stat(fq.env_path()).st_mode) == 0o600
+          assert fq.find_key() == "hyi-testfakevalue1234567890"
+          assert fq.store_key("nope") is False
+          assert fq.find_key() == "hyi-testfakevalue1234567890"
+          print("roundtrip ok")
+          PY

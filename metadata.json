@@ -4,12 +4,13 @@
         "Id": "freeinferencequota",
         "Name": "FreeInference Quota",
         "Description": "Daily FreeInference quota remaining ($). Panel shows only the number; click for details. Manual refresh only; API key imported via popup key button.",
+        "Category": "System Information",
         "Icon": "utilities-system-monitor-symbolic",
         "Authors": [
             { "Name": "Pavel" }
         ],
         "License": "GPL-3.0-or-later",
-        "Version": "0.1.20"
+        "Version": "0.1.21"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainCategory": "Miscellaneous"

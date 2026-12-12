@@ -1,4 +1,5 @@
 # credential material — never commit
 .env
+.env.tmp.*
 *.key
 __pycache__/

@@ -8,14 +8,16 @@ Item {
 
     // Only the money number lives on the panel. Everything else is popup-only.
     property real remaining: -1
+    property real widestAmount: 0
 
     signal toggled
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
-    // Width is TextMetrics-fixed on the widest-case string ("$40.00"), so
-    // panel size never jitters as digit count changes (docs: avoid widget
-    // resize on text change). Padding: 1x smallSpacing total.
+    // Width is TextMetrics-fixed on the widest of limit/remaining
+    // (fallback "$40.00"), so panel size never jitters as digit
+    // count changes (docs: avoid widget resize on text change).
+    // Padding: 1x smallSpacing total.
     readonly property real contentWidth: metrics.width + Kirigami.Units.smallSpacing
 
     implicitWidth: contentWidth
@@ -36,7 +38,7 @@ Item {
     TextMetrics {
         id: metrics
         font: label.font
-        text: "$40.00"
+        text: "$" + (compact.widestAmount > 0 ? compact.widestAmount.toFixed(2) : "40.00")
     }
 
     MouseArea {

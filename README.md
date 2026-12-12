@@ -58,7 +58,8 @@ never refreshes. The Refresh button in the popup is the trigger
 (the key button refreshes once after a successful import).
 The panel number is served from the last cached value
 (persisted in plasmoid config) until the next refresh. Compact
-width is TextMetrics-fixed (widest case $40.00) plus 1x theme spacing total.
+width is TextMetrics-fixed (widest of limit/remaining, fallback $40.00)
+plus 1x theme spacing total.
 
 ## Popup contents
 
@@ -73,9 +74,10 @@ width is TextMetrics-fixed (widest case $40.00) plus 1x theme spacing total.
 ## Install
 
 ```sh
-kpackagetool6 -t Plasma/Applet -i ~/src/freeinference-quota
+# from the cloned repo root:
+kpackagetool6 -t Plasma/Applet -i .
 # update:
-kpackagetool6 -t Plasma/Applet -u ~/src/freeinference-quota
+kpackagetool6 -t Plasma/Applet -u .
 ```
 
 Then add "FreeInference Quota" from the widget picker.
@@ -83,11 +85,11 @@ Then add "FreeInference Quota" from the widget picker.
 ## Verify helper alone
 
 ```sh
-python3 ~/src/freeinference-quota/contents/code/fetch_quota.py
+python3 contents/code/fetch_quota.py
 ```
 
 Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
 
-Status: v0.1.15, built 2026-12-12, live-verified on the panel
+Status: v0.1.21, built 2026-12-12, live-verified on the panel
 by the user (compact sizing, popup, countdown). Errors, if any:
 `journalctl --user -u plasma-plasmashell.service -f -o cat`

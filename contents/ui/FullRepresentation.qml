@@ -35,6 +35,18 @@ Item {
         return v >= 0 ? "$" + v.toFixed(digits === undefined ? 2 : digits) : "--";
     }
 
+    function sampleFraction(s) {
+        var lim = (s && Number(s.l) > 0) ? Number(s.l) : limit;
+        if (!s || !isFinite(Number(s.r)) || lim <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.min(1, Number(s.r) / lim));
+    }
+
+    function sampleColor(f) {
+        return f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d");
+    }
+
     function resetDate() {
         return resetAt ? new Date(resetAt) : new Date(NaN);
     }
@@ -179,14 +191,10 @@ Item {
                 Rectangle {
                     width: 6
                     radius: 2
-                    color: full.accentColor
-                    opacity: 0.85
+                    color: full.sampleColor(full.sampleFraction(modelData))
+                    opacity: (modelData.x && full.resetAt && modelData.x !== full.resetAt) ? 0.35 : 0.85
                     Layout.alignment: Qt.AlignBottom
-                    Layout.preferredHeight: {
-                        var f = full.limit > 0 ? modelData.r / full.limit : 0;
-                        f = Math.max(0, Math.min(1, f));
-                        return Math.max(3, Kirigami.Units.gridUnit * f);
-                    }
+                    Layout.preferredHeight: Math.max(3, Kirigami.Units.gridUnit * full.sampleFraction(modelData))
                 }
             }
 

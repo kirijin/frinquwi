@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 ENDPOINT = "https://freeinference.org/v1/chat/completions"
 MODEL = "glm-5.3-flash"
-UA = "freeinference-quota-plasmoid/0.1"
+UA = "freeinference-quota-plasmoid"
 
 
 def home_dir() -> str:
@@ -61,8 +61,9 @@ def grab_clipboard() -> str:
         except (OSError, subprocess.SubprocessError):
             continue
         text = (out.stdout or "").strip()
-        if text:
-            return text.split()[0].strip("\"'`")
+        m = re.search(r"hyi-[A-Za-z0-9_-]{10,}", text)
+        if m:
+            return m.group(0)
     return ""
 
 
@@ -90,6 +91,25 @@ def store_key(key: str) -> bool:
             pass
         return False
     return True
+
+
+def _float_or_none(value: object):
+    if isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _num_or(value: object, default: float = -1.0) -> float:
+    parsed = _float_or_none(value)
+    return default if parsed is None else parsed
+
+
+def _int_or(value: object, default: int = -1) -> int:
+    parsed = _float_or_none(value)
+    return default if parsed is None else int(parsed)
 
 
 def emit(obj: dict) -> None:
@@ -148,28 +168,33 @@ def main() -> int:
 
     try:
         data = json.loads(body)
-        usage = data.get("usage", {}) or {}
-        quota = usage.get("quota") or {}
     except Exception:
         emit({"ok": False, "error": "unparsable response from provider"})
         return 5
 
-    if not quota or "remaining_usd" not in quota:
-        emit({"ok": False, "error": "response carried no usage.quota object"})
+    if not isinstance(data, dict):
+        emit({"ok": False, "error": "unparsable response from provider"})
+        return 5
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    quota = usage.get("quota") if isinstance(usage.get("quota"), dict) else {}
+
+    remaining = _float_or_none(quota.get("remaining_usd"))
+    if remaining is None or remaining < 0:
+        emit({"ok": False, "error": "response carried no usable usage.quota object"})
         return 6
 
     emit({
         "ok": True,
-        "remaining_usd": float(quota["remaining_usd"]),
-        "spent_usd": float(quota.get("spent_usd", -1)),
-        "quota_usd": float(quota.get("quota_usd", -1)),
+        "remaining_usd": remaining,
+        "spent_usd": _num_or(quota.get("spent_usd")),
+        "quota_usd": _num_or(quota.get("quota_usd")),
         "reset_at": str(quota.get("reset_at", "")),
         "scope": str(quota.get("scope", "")),
         "window": str(quota.get("window", "")),
-        "cost_usd": float(usage.get("cost_usd", -1)),
-        "total_tokens": int(usage.get("total_tokens", -1)),
-        "prompt_tokens": int(usage.get("prompt_tokens", -1)),
-        "completion_tokens": int(usage.get("completion_tokens", -1)),
+        "cost_usd": _num_or(usage.get("cost_usd")),
+        "total_tokens": _int_or(usage.get("total_tokens")),
+        "prompt_tokens": _int_or(usage.get("prompt_tokens")),
+        "completion_tokens": _int_or(usage.get("completion_tokens")),
         "model": str(data.get("model", MODEL)),
         "fetched_at": datetime.now(timezone.utc).isoformat(),
     })

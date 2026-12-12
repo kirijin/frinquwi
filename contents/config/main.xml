@@ -19,6 +19,18 @@
     <entry name="lastFetched" type="String">
       <default></default>
     </entry>
+    <entry name="lastScope" type="String">
+      <default></default>
+    </entry>
+    <entry name="lastWindow" type="String">
+      <default></default>
+    </entry>
+    <entry name="lastCost" type="Double">
+      <default>-1</default>
+    </entry>
+    <entry name="lastTokens" type="Int">
+      <default>-1</default>
+    </entry>
     <entry name="history" type="String">
       <default>[]</default>
     </entry>
