@@ -14,6 +14,8 @@ No key material is ever printed. Errors are JSON on stdout too.
 State and config are written atomically (0600 via mkstemp).
 """
 
+import csv
+import io
 import json
 import os
 import pwd
@@ -64,7 +66,7 @@ PROVIDERS = {
         "env": ["OPENCODE_CONSOLE_API_KEY", "OPENCODE_API_KEY"],
         "kind": "get",
         "url": "https://opencode.ai/console/api/v2/budgets/members",
-        "key_hint": "Open the OpenCode Console and create a personal API key (oc_sk_) with the budgets:read and usage:read permissions enabled. The Zen inference key won't work here.",
+        "key_hint": "Open the OpenCode Console and create a personal API key (oc_sk_) on an owner or admin account with budgets:read and usage:read enabled. The Zen inference key won't work here.",
         "key_url": "https://opencode.ai/console",
         "aliases": ["opencode", "oc_sk", "console"],
     },
@@ -475,6 +477,11 @@ def http_json(method: str, url: str, token: str = "", body=None):
         raise ProviderError("unparsable response from provider")
 
 
+def http_text(url: str, token: str = "") -> str:
+    _, _, text = http("GET", url, token)
+    return text
+
+
 def base_record(pid: str) -> dict:
     info = PROVIDERS[pid]
     return {
@@ -596,8 +603,50 @@ def fetch_nous(token: str) -> dict:
     return rec
 
 
+def opencode_spend_record(text: str) -> dict:
+    spent = 0.0
+    requests = 0
+    tokens = 0
+    for row in csv.DictReader(io.StringIO(text)):
+        if not isinstance(row, dict):
+            continue
+        v = _float_or_none(row.get("cost_usd"))
+        if v is not None:
+            spent += v
+        n = _float_or_none(row.get("requests"))
+        if n is not None:
+            requests += int(n)
+        for key in ("input_tokens", "output_tokens"):
+            n = _float_or_none(row.get(key))
+            if n is not None:
+                tokens += int(n)
+    rec = base_record("opencode")
+    rec.update({
+        "spent_usd": round(spent, 4),
+        "window": "30d spend",
+        "scope": "workspace",
+        "extras": {
+            "spend_30d_usd": round(spent, 4),
+            "requests_30d": requests,
+            "tokens_30d": tokens,
+            "note": "budgets:read unavailable; showing 30d spend. Enable budgets:read on an owner/admin key for remaining quota.",
+        },
+    })
+    return rec
+
+
 def fetch_opencode(token: str) -> dict:
-    data = http_json("GET", "https://opencode.ai/console/api/v2/budgets/members", token)
+    try:
+        data = http_json("GET", "https://opencode.ai/console/api/v2/budgets/members", token)
+    except ProviderError as exc:
+        # budgets:read is an owner/admin workspace scope; personal keys
+        # often carry usage:read only. Fall back to the 30d usage export
+        # (spend without remaining quota) instead of rejecting the key.
+        try:
+            text = http_text("https://opencode.ai/console/api/v2/usage/export?range=30d", token)
+        except ProviderError as exc2:
+            raise ProviderError(f"{exc}; usage export: {exc2}") from exc2
+        return opencode_spend_record(text)
     rows = data if isinstance(data, list) else (data.get("data") if isinstance(data, dict) else None)
     if not isinstance(rows, list) or not rows:
         raise ProviderError("no budget rows in response")
@@ -608,8 +657,8 @@ def fetch_opencode(token: str) -> dict:
     limit_c = _float_or_none(row.get("limit_micro_cents"))
     spent_c = _float_or_none(row.get("spent_micro_cents"))
     rec = base_record("opencode")
-    spent_usd = -1.0 if spent_c is None else spent_c / 100000.0
-    limit_usd = -1.0 if limit_c is None else limit_c / 100000.0
+    spent_usd = -1.0 if spent_c is None else spent_c / 100000000.0
+    limit_usd = -1.0 if limit_c is None else limit_c / 100000000.0
     remaining = (limit_usd - spent_usd) if (limit_usd >= 0 and spent_usd >= 0) else -1.0
     rec.update({
         "remaining_usd": remaining,

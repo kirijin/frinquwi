@@ -42,7 +42,7 @@ Item {
           "hint": "Copy your Hermes agent key or OAuth token. Nous has no plain portal API key for this.",
           "url": "https://portal.nousresearch.com/billing" },
         { "id": "opencode", "label": "OpenCode", "slug": "OC",
-          "hint": "Open the OpenCode Console and create a personal API key (oc_sk_) with the budgets:read and usage:read permissions enabled. The Zen inference key won't work here.",
+          "hint": "Open the OpenCode Console and create a personal API key (oc_sk_) on an owner or admin account with budgets:read and usage:read enabled. The Zen inference key won't work here.",
           "url": "https://opencode.ai/console" },
         { "id": "deepseek", "label": "DeepSeek", "slug": "DS",
           "hint": "DeepSeek Platform → API keys → create a key.",
@@ -209,6 +209,7 @@ Item {
         if (ex.currency) rows.push([i18n("Currency"), String(ex.currency)]);
         if (ex.plan) rows.push([i18n("Plan"), String(ex.plan)]);
         if (ex.exceeded === true) rows.push([i18n("Budget exceeded"), i18n("yes")]);
+        if (ex.note) rows.push([i18n("Note"), String(ex.note)]);
         return rows;
     }
 
