@@ -18,7 +18,7 @@ jobs:
 
       - name: Forbidden patterns (regression guards)
         run: |
-          ! grep -rnE 'PlasmaCore\.DataSource|Kirigami\.Label|Kirigami\.Separator|fontSizeH1|fontSizeLarge|iconSizeSmall|property int nowMs|Plasmoid\.toolTip|key-enter-symbolic|GLM_API_KEY|api\.md|Downloads' contents README.md metadata.json
+          ! grep -rnE 'PlasmaCore\.DataSource|Kirigami\.Label|Kirigami\.Separator|fontSizeH1|fontSizeLarge|iconSizeSmall|property int nowMs|Plasmoid\.toolTip|key-enter-symbolic|GLM_API_KEY|api\.md|Downloads|40\.00' contents README.md metadata.json
           ! grep -rnE '\bfrs\b|hermes' contents README.md metadata.json .gitignore
           ! grep -rnE 'hyi-[A-Za-z0-9_-]{15,}' . --exclude-dir=.git --exclude=verify.yml
 

@@ -14,9 +14,11 @@ Item {
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
-    // Width is TextMetrics-fixed on the widest of limit/remaining
-    // (fallback "$40.00"), so panel size never jitters as digit
-    // count changes (docs: avoid widget resize on text change).
+    // Width is TextMetrics-fixed on the widest probed amount
+    // (max of quota_usd limit and remaining_usd), so panel size
+    // never jitters as digit count changes (docs: avoid widget
+    // resize on text change). Before the first probe, metrics
+    // mirror the placeholder label text; no quota is assumed.
     // Padding: 1x smallSpacing total.
     readonly property real contentWidth: metrics.width + Kirigami.Units.smallSpacing
 
@@ -38,7 +40,7 @@ Item {
     TextMetrics {
         id: metrics
         font: label.font
-        text: "$" + (compact.widestAmount > 0 ? compact.widestAmount.toFixed(2) : "40.00")
+        text: compact.widestAmount > 0 ? "$" + compact.widestAmount.toFixed(2) : label.text
     }
 
     MouseArea {

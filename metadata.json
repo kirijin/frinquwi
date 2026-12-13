@@ -10,7 +10,7 @@
             { "Name": "Pavel" }
         ],
         "License": "GPL-3.0-or-later",
-        "Version": "0.1.21"
+        "Version": "0.1.22"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainCategory": "Miscellaneous"

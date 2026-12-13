@@ -58,8 +58,9 @@ never refreshes. The Refresh button in the popup is the trigger
 (the key button refreshes once after a successful import).
 The panel number is served from the last cached value
 (persisted in plasmoid config) until the next refresh. Compact
-width is TextMetrics-fixed (widest of limit/remaining, fallback $40.00)
-plus 1x theme spacing total.
+width is TextMetrics-fixed on the widest probed amount
+(max of quota_usd limit and remaining_usd; placeholder width
+before the first probe) plus 1x theme spacing total.
 
 ## Popup contents
 
@@ -90,6 +91,6 @@ python3 contents/code/fetch_quota.py
 
 Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
 
-Status: v0.1.21, built 2026-12-12, live-verified on the panel
+Status: v0.1.22, built 2026-12-12, live-verified on the panel
 by the user (compact sizing, popup, countdown). Errors, if any:
 `journalctl --user -u plasma-plasmashell.service -f -o cat`
