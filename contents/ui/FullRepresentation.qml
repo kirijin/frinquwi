@@ -92,6 +92,7 @@ Item {
     }
     readonly property var allTabs: tabIds
     property string currentTab: ""
+    property string tabBeforeSettings: ""
 
     function ensureTab() {
         if (currentTab === "settings") {
@@ -742,7 +743,16 @@ Item {
             PlasmaComponents.Button {
                 icon.name: "configure-symbolic"
                 text: ""
-                onClicked: full.currentTab = "settings"
+                onClicked: {
+                    if (full.currentTab === "settings") {
+                        full.currentTab = (full.tabBeforeSettings && full.tabIds.indexOf(full.tabBeforeSettings) >= 0)
+                            ? full.tabBeforeSettings
+                            : (full.tabIds.length ? full.tabIds[0] : "settings");
+                    } else {
+                        full.tabBeforeSettings = full.currentTab;
+                        full.currentTab = "settings";
+                    }
+                }
             }
         }
     }
