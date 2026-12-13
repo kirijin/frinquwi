@@ -6,41 +6,83 @@ import org.kde.kirigami as Kirigami
 Item {
     id: compact
 
-    // Only the money number lives on the panel. Everything else is popup-only.
-    property real remaining: -1
-    property real widestAmount: 0
+    // Panel tokens built in main.qml: one per ticked provider.
+    // Each token: {id, slugText, amountText, widestText, dim}.
+    property var tokens: []
+    property string numericFont: "monospace"
 
     signal toggled
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
-    // Width is TextMetrics-fixed on the widest probed amount
-    // (max of quota_usd limit and remaining_usd), so panel size
-    // never jitters as digit count changes (docs: avoid widget
-    // resize on text change). Before the first probe, metrics
-    // mirror the placeholder label text; no quota is assumed.
+    // Width is fixed by TextMetrics over each token's widest probed
+    // string, so digit-count changes never resize the widget.
     // Padding: 1x smallSpacing total.
-    readonly property real contentWidth: metrics.width + Kirigami.Units.smallSpacing
+    readonly property real contentWidth: tokensRow.implicitWidth + Kirigami.Units.smallSpacing
 
     implicitWidth: contentWidth
     implicitHeight: Kirigami.Units.gridUnit
     Layout.preferredWidth: contentWidth
     Layout.minimumWidth: contentWidth
 
-    Text {
-        id: label
+    Row {
+        id: tokensRow
         anchors.centerIn: parent
-        text: compact.remaining >= 0 ? "$" + compact.remaining.toFixed(2) : "$--"
-        color: Kirigami.Theme.textColor
-        font.pixelSize: ((Kirigami.Units.fontSize * 5) / 4) | 0
-        font.bold: true
-        verticalAlignment: Text.AlignVCenter
-    }
+        spacing: Kirigami.Units.largeSpacing
 
-    TextMetrics {
-        id: metrics
-        font: label.font
-        text: compact.widestAmount > 0 ? "$" + compact.widestAmount.toFixed(2) : label.text
+        Repeater {
+            model: compact.tokens
+
+            Item {
+                id: tokenRow
+
+                readonly property var token: modelData
+
+                implicitWidth: amountMetrics.width
+                    + (token.slugText ? slugMetrics.width + tokenRowInner.spacing : 0)
+                implicitHeight: amountLabel.implicitHeight
+
+                TextMetrics {
+                    id: amountMetrics
+                    font: amountLabel.font
+                    text: token.widestText || ""
+                }
+
+                TextMetrics {
+                    id: slugMetrics
+                    font: slugLabel.font
+                    text: token.slugText || ""
+                }
+
+                Row {
+                    id: tokenRowInner
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Text {
+                        id: slugLabel
+                        text: tokenRow.token.slugText || ""
+                        visible: (tokenRow.token.slugText || "") !== ""
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.6
+                        font.pixelSize: ((Kirigami.Units.fontSize * 5) / 4) | 0
+                        font.bold: true
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Text {
+                        id: amountLabel
+                        text: tokenRow.token.amountText || "$--"
+                        color: Kirigami.Theme.textColor
+                        opacity: tokenRow.token.dim ? 0.55 : 1.0
+                        font.family: compact.numericFont
+                        font.pixelSize: ((Kirigami.Units.fontSize * 5) / 4) | 0
+                        font.bold: true
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+        }
     }
 
     MouseArea {

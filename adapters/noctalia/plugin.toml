@@ -1,6 +1,6 @@
 id = "kirijin/frinquwi"
 name = "FreeInference Quota Widget"
-version = "0.1.29"
+version = "0.1.30"
 plugin_api = 24
 author = "kirijin"
 license = "AGPL-3.0-or-later"

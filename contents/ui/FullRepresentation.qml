@@ -8,59 +8,165 @@ import org.kde.plasma.components as PlasmaComponents
 Item {
     id: full
 
-    // Data mirrored from main.qml state.
-    property real remaining: -1
-    property real spent: -1
-    property real limit: -1
-    property real fraction: -1 // 0..1 of quota left, -1 = unknown
-    property string resetAt: ""
-    property string scope: ""
-    property string window: ""
-    property real lastCost: -1
-    property int lastTokens: -1
-    property string fetchedAt: ""
+    // Multi-provider state from main.qml (shared core helper output).
+    property var providers: ({})
+    property var configured: []
+    property var config: ({})
+    property var fonts: ({})
+    property string numericFont: "monospace"
     property bool loading: false
     property string errorText: ""
-    property var samples: []
-    property string accentColor: "#808080"
-    property real nowMs: Date.now() // real, not int: epoch ms overflows int32
+    property real nowMs: Date.now()
 
     signal refreshRequested
-    signal keyRequested
+    signal storeRequested(string hint)
+    signal storeForRequested(string pid)
+    signal removeRequested(string pid)
+    signal panelChanged(var ids)
+    signal slugModeChanged(string mode)
+    signal tabOrderChanged(string value)
+    signal fontChanged(string preset)
+    signal activeTabChanged(string id)
 
-    implicitWidth: Kirigami.Units.gridUnit * 24
-    implicitHeight: Kirigami.Units.gridUnit * 19
+    implicitWidth: Kirigami.Units.gridUnit * 28
+    implicitHeight: Kirigami.Units.gridUnit * 24
+
+    readonly property var registry: [
+        { "id": "freeinference", "label": "FreeInference", "slug": "FI",
+          "hint": "Dashboard → API Keys → create a key (starts with hyi-).",
+          "url": "https://freeinference.org/dashboard" },
+        { "id": "openrouter", "label": "OpenRouter", "slug": "OR",
+          "hint": "Settings → API Keys → create a key. An inference key is enough.",
+          "url": "https://openrouter.ai/settings/keys" },
+        { "id": "nous", "label": "Nous Portal", "slug": "NP",
+          "hint": "Copy your Hermes agent key or OAuth token. Nous has no plain portal API key for this.",
+          "url": "https://portal.nousresearch.com/billing" },
+        { "id": "opencode", "label": "OpenCode", "slug": "OC",
+          "hint": "Console → Account → Personal API keys → create an oc_sk_ key with the Read-only preset.",
+          "url": "https://opencode.ai/docs/console/api/" },
+        { "id": "deepseek", "label": "DeepSeek", "slug": "DS",
+          "hint": "DeepSeek Platform → API keys → create a key.",
+          "url": "https://platform.deepseek.com" },
+        { "id": "vercel", "label": "Vercel AI Gateway", "slug": "VC",
+          "hint": "Vercel dashboard → AI Gateway → API keys → create a gateway key.",
+          "url": "https://vercel.com/docs/ai-gateway" },
+        { "id": "cerebras", "label": "Cerebras", "slug": "CE",
+          "hint": "Cerebras Console → API Keys → create a key.",
+          "url": "https://cloud.cerebras.ai" },
+        { "id": "groq", "label": "Groq", "slug": "GQ",
+          "hint": "Groq Console → API Keys → create a key.",
+          "url": "https://console.groq.com/keys" },
+        { "id": "kilocode", "label": "Kilo Code", "slug": "KC",
+          "hint": "Kilo dashboard → API Keys → create a Gateway key. Kilo shows per-request cost only.",
+          "url": "https://kilo.ai/docs/getting-started/setup-authentication" }
+    ]
+
+    function meta(id) {
+        for (var i = 0; i < registry.length; i++) {
+            if (registry[i].id === id) return registry[i];
+        }
+        return null;
+    }
+
+    function labelOf(id) {
+        var m = meta(id);
+        return m ? m.label : id;
+    }
+
+    function sortAlpha(ids) {
+        return ids.slice().sort(function (a, b) {
+            return labelOf(a).localeCompare(labelOf(b));
+        });
+    }
+
+    readonly property var tabIds: {
+        var base = configured.filter(function (id) { return meta(id) !== null; });
+        var mode = (config.popup && config.popup.tabOrder) || "alpha";
+        if (mode === "manual") {
+            var order = ((config.popup.order) || []).filter(function (id) {
+                return base.indexOf(id) >= 0;
+            });
+            var rest = sortAlpha(base.filter(function (id) { return order.indexOf(id) < 0; }));
+            return order.concat(rest);
+        }
+        return sortAlpha(base);
+    }
+    readonly property var allTabs: tabIds.concat(["settings"])
+    property string currentTab: ""
+
+    function ensureTab() {
+        if (allTabs.indexOf(currentTab) < 0) {
+            var wanted = (config.popup && config.popup.activeTab) || "";
+            currentTab = (wanted === "settings" || tabIds.indexOf(wanted) >= 0)
+                ? wanted : (tabIds.length ? tabIds[0] : "settings");
+        }
+    }
+
+    onAllTabsChanged: ensureTab()
+    Component.onCompleted: ensureTab()
+
+    readonly property var currentRecord: providers[currentTab] || null
+    readonly property string currentReset: currentRecord && currentRecord.reset_at
+        ? String(currentRecord.reset_at) : ""
+
+    function fracOf(rec) {
+        if (!rec || rec.ok === false) return -1;
+        var rem = Number(rec.primary_remaining);
+        var lim = Number(rec.primary_limit);
+        if (!isFinite(rem) || !isFinite(lim) || lim <= 0 || rem < 0) return -1;
+        return Math.min(1, Math.max(0, rem / lim));
+    }
+
+    function accentFor(f) {
+        return f < 0 ? "#808080" : (f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d"));
+    }
+
+    function compactNum(v) {
+        if (!isFinite(Number(v)) || Number(v) < 0) return "--";
+        var n = Number(v);
+        if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+        if (n >= 10000) return (n / 1000).toFixed(1) + "K";
+        return String(Math.round(n));
+    }
 
     function fmtMoney(v, digits) {
-        return v >= 0 ? "$" + v.toFixed(digits === undefined ? 2 : digits) : "--";
+        return (isFinite(Number(v)) && Number(v) >= 0)
+            ? "$" + Number(v).toFixed(digits === undefined ? 2 : digits) : "--";
     }
 
-    function sampleFraction(s) {
-        var lim = (s && Number(s.l) > 0) ? Number(s.l) : limit;
-        if (!s || !isFinite(Number(s.r)) || lim <= 0) {
-            return 0;
-        }
-        return Math.max(0, Math.min(1, Number(s.r) / lim));
+    function countFmt(v) {
+        return (isFinite(Number(v)) && Number(v) >= 0) ? Number(v).toLocaleString() : "--";
     }
 
-    function sampleColor(f) {
-        return f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d");
+    function amountBig(rec) {
+        if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req";
+        if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok";
+        return fmtMoney(rec.remaining_usd, 4);
     }
 
-    function resetDate() {
-        return resetAt ? new Date(resetAt) : new Date(NaN);
+    function percentText(rec) {
+        var f = fracOf(rec);
+        return f >= 0 ? (f * 100).toFixed(2) + "% left" : "";
     }
 
-    function countdownText() {
-        var d = resetDate();
-        if (isNaN(d.getTime())) {
-            return "--";
-        }
+    function quotaLine(id) {
+        var rec = providers[id] || null;
+        if (!rec) return "$--";
+        if (rec.ok === false) return "unavailable";
+        if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req left";
+        if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok left";
+        var base = fmtMoney(rec.remaining_usd, 2);
+        var f = fracOf(rec);
+        return f >= 0 ? base + " · " + (f * 100).toFixed(2) + "% left" : base;
+    }
+
+    function countdownFor(rec) {
+        if (!rec || !rec.reset_at) return "--";
+        var d = new Date(rec.reset_at);
+        if (isNaN(d.getTime())) return "--";
         var diffMs = d.getTime() - nowMs;
-        if (diffMs <= 0) {
-            return "now";
-        }
-        // diffMs > 0 here, so floor division / modulo are exact and safe.
+        if (diffMs <= 0) return "now";
         var totalSec = Math.floor(diffMs / 1000);
         var h = Math.floor(totalSec / 3600);
         var m = Math.floor((totalSec % 3600) / 60);
@@ -68,16 +174,71 @@ Item {
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
     }
 
-    readonly property var rows: [
-        [i18n("Daily limit"), fmtMoney(limit)],
-        [i18n("Spent today"), fmtMoney(spent, 4)],
-        [i18n("Remaining"), fmtMoney(remaining, 4)],
-        [i18n("Scope / window"), (scope || "?") + " / " + (window || "?")],
-        [i18n("Resets at"), isNaN(resetDate().getTime()) ? "--" : Qt.formatDateTime(resetDate(), "yyyy-MM-dd HH:mm")],
-        [i18n("Reset in"), countdownText()],
-        [i18n("Probe ping cost"), lastCost >= 0 ? "$" + lastCost.toFixed(6) : "--"],
-        [i18n("Probe ping tokens"), lastTokens >= 0 ? String(lastTokens) : "--"]
-    ]
+    function buildRows(rec) {
+        if (!rec) return [];
+        var rows = [];
+        var unit = rec.unit || "usd";
+        if (unit === "usd") {
+            if (Number(rec.limit_usd) >= 0) rows.push([i18n("Limit"), fmtMoney(rec.limit_usd, 2)]);
+            if (Number(rec.spent_usd) >= 0) rows.push([i18n("Spent"), fmtMoney(rec.spent_usd, 4)]);
+            rows.push([i18n("Remaining"), fmtMoney(rec.remaining_usd, 4)]);
+        } else if (unit === "requests") {
+            rows.push([i18n("Remaining"), countFmt(rec.primary_remaining) + " req"]);
+            if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit"), countFmt(rec.primary_limit) + " req"]);
+            var exr = rec.extras || {};
+            if (Number(exr.free_used) >= 0) rows.push([i18n("Used today"), countFmt(exr.free_used) + " req"]);
+        } else if (unit === "tokens") {
+            rows.push([i18n("Remaining tokens"), countFmt(rec.primary_remaining)]);
+            if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit tokens"), countFmt(rec.primary_limit)]);
+        }
+        if (rec.scope || rec.window) {
+            rows.push([i18n("Scope / window"), (rec.scope || "?") + " / " + (rec.window || "?")]);
+        }
+        if (rec.reset_at) {
+            var rd = new Date(rec.reset_at);
+            rows.push([i18n("Resets at"), isNaN(rd.getTime()) ? "--" : Qt.formatDateTime(rd, "yyyy-MM-dd HH:mm")]);
+            rows.push([i18n("Reset in"), countdownFor(rec)]);
+        }
+        var ex = rec.extras || {};
+        if (Number(ex.cost_usd) >= 0) rows.push([i18n("Probe ping cost"), "$" + Number(ex.cost_usd).toFixed(6)]);
+        if (Number(ex.total_tokens) >= 0) rows.push([i18n("Probe ping tokens"), String(Math.floor(Number(ex.total_tokens)))]);
+        if (ex.currency) rows.push([i18n("Currency"), String(ex.currency)]);
+        if (ex.plan) rows.push([i18n("Plan"), String(ex.plan)]);
+        if (ex.exceeded === true) rows.push([i18n("Budget exceeded"), i18n("yes")]);
+        return rows;
+    }
+
+    function sampleFraction(s, rec) {
+        var lim = (s && Number(s.l) > 0) ? Number(s.l) : (rec ? Number(rec.primary_limit) : 0);
+        if (!s || !isFinite(Number(s.r)) || !(lim > 0)) return 0;
+        return Math.max(0, Math.min(1, Number(s.r) / lim));
+    }
+
+    function panelTicked(id) {
+        var list = (config.panel && config.panel.providers) || [];
+        return list.indexOf(id) >= 0;
+    }
+
+    function togglePanel(id, checked) {
+        var list = ((config.panel && config.panel.providers) || []).slice();
+        var idx = list.indexOf(id);
+        if (checked && idx < 0) list.push(id);
+        if (!checked && idx >= 0) list.splice(idx, 1);
+        panelChanged(list);
+    }
+
+    function slugMode() {
+        return (config.panel && config.panel.slugMode) || "auto";
+    }
+
+    function fontPreset() {
+        return (config.font && config.font.family) || "auto";
+    }
+
+    function fontAvailable(preset) {
+        if (preset === "auto" || preset === "system") return true;
+        return !!(fonts && fonts[preset]);
+    }
 
     Timer {
         interval: 1000
@@ -91,80 +252,67 @@ Item {
         anchors.margins: Kirigami.Units.smallSpacing * 2
         spacing: Kirigami.Units.smallSpacing
 
+        // ---- tab bar (two-line descending tabs) ----
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            Text {
-                text: fmtMoney(remaining, 4)
-                color: Kirigami.Theme.textColor
-                font.pixelSize: (Kirigami.Units.fontSize * 2) | 0
-                font.bold: true
-            }
+            Repeater {
+                model: full.allTabs
 
-            Text {
-                text: fraction >= 0 ? (fraction * 100).toFixed(2) + "% left" : ""
-                color: full.accentColor
-                font.pixelSize: ((Kirigami.Units.fontSize * 3) / 2) | 0
-                font.bold: true
-            }
+                Rectangle {
+                    id: tabBtn
+                    readonly property string tabId: modelData
+                    readonly property bool selected: full.currentTab === tabId
+                    implicitWidth: tabCol.implicitWidth + 20
+                    implicitHeight: 48
+                    radius: 6
+                    color: selected ? Qt.alpha(Kirigami.Theme.textColor, 0.12) : "transparent"
 
-            Item {
-                Layout.fillWidth: true
-            }
+                    ColumnLayout {
+                        id: tabCol
+                        anchors.centerIn: parent
+                        spacing: 1
 
-            Controls.BusyIndicator {
-                visible: full.loading
-                running: full.loading
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 0.75
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 0.75
-            }
-        }
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: tabBtn.tabId === "settings" ? i18n("Settings") : full.labelOf(tabBtn.tabId)
+                            color: Kirigami.Theme.textColor
+                            opacity: tabBtn.selected ? 1.0 : 0.7
+                            font.pixelSize: (Kirigami.Units.fontSize | 0)
+                            font.bold: tabBtn.selected
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
 
-        // Quota bar: visual state at a glance (green / amber / red by accentColor).
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 10
-            radius: 5
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: parent.width * (full.fraction >= 0 ? full.fraction : 0)
-                radius: 5
-                color: full.accentColor
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: 300
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: tabBtn.tabId === "settings" ? i18n("panel & keys") : full.quotaLine(tabBtn.tabId)
+                            color: Kirigami.Theme.textColor
+                            opacity: tabBtn.selected ? 0.85 : 0.55
+                            font.family: full.numericFont
+                            font.pixelSize: (Kirigami.Units.fontSize - 2) | 0
+                        }
                     }
-                }
-            }
-        }
 
-        Repeater {
-            model: full.rows
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 3
+                        radius: 1
+                        color: Kirigami.Theme.highlightColor
+                        visible: tabBtn.selected
+                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
-
-                Text {
-                    text: modelData[0]
-                    color: Kirigami.Theme.textColor
-                    opacity: 0.7
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                Text {
-                    text: modelData[1]
-                    color: Kirigami.Theme.textColor
-                    font.bold: true
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            full.currentTab = tabBtn.tabId;
+                            full.activeTabChanged(tabBtn.tabId);
+                        }
+                    }
                 }
             }
         }
@@ -175,45 +323,375 @@ Item {
             color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
         }
 
-        Text {
-            text: i18n("Remaining at each refresh")
-            color: Kirigami.Theme.textColor
-            opacity: 0.7
-        }
-
-        RowLayout {
+        // ---- provider detail body ----
+        Flickable {
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit
+            Layout.fillHeight: true
+            contentHeight: detailCol.implicitHeight
+            clip: true
+            visible: full.currentTab !== "settings"
 
-            Repeater {
-                model: full.samples
+            ColumnLayout {
+                id: detailCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Text {
+                        text: full.amountBig(full.currentRecord)
+                        color: Kirigami.Theme.textColor
+                        font.family: full.numericFont
+                        font.pixelSize: (Kirigami.Units.fontSize * 2) | 0
+                        font.bold: true
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: full.percentText(full.currentRecord)
+                        color: full.accentFor(full.fracOf(full.currentRecord))
+                        font.family: full.numericFont
+                        font.pixelSize: ((Kirigami.Units.fontSize * 3) / 2) | 0
+                        font.bold: true
+                        horizontalAlignment: Text.AlignRight
+                    }
+
+                    Controls.BusyIndicator {
+                        visible: full.loading
+                        running: full.loading
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 0.75
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 0.75
+                    }
+                }
 
                 Rectangle {
-                    width: 6
-                    radius: 2
-                    color: full.sampleColor(full.sampleFraction(modelData))
-                    opacity: (modelData.x && full.resetAt && modelData.x !== full.resetAt) ? 0.35 : 0.85
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.preferredHeight: Math.max(3, Kirigami.Units.gridUnit * full.sampleFraction(modelData))
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 10
+                    radius: 5
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+                    visible: full.fracOf(full.currentRecord) >= 0
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width * Math.max(0, full.fracOf(full.currentRecord))
+                        radius: 5
+                        color: full.accentFor(full.fracOf(full.currentRecord))
+
+                        Behavior on width {
+                            NumberAnimation { duration: 300 }
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: full.buildRows(full.currentRecord)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+
+                        Text {
+                            text: modelData[0]
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.7
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Text {
+                            text: modelData[1]
+                            color: Kirigami.Theme.textColor
+                            font.family: full.numericFont
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: (full.currentRecord && full.currentRecord.windows)
+                        ? full.currentRecord.windows : []
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Text {
+                            text: String(modelData.scope)
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.7
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Text {
+                            text: full.countFmt(modelData.remaining_requests) + " req · "
+                                + full.countFmt(modelData.remaining_tokens) + " tok"
+                            color: Kirigami.Theme.textColor
+                            font.family: full.numericFont
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                }
+
+                Text {
+                    text: i18n("Remaining at each refresh")
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.7
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Kirigami.Units.gridUnit
+
+                    Repeater {
+                        model: (full.currentRecord && full.currentRecord.samples)
+                            ? full.currentRecord.samples : []
+
+                        Rectangle {
+                            width: 6
+                            radius: 2
+                            color: full.accentFor(full.sampleFraction(modelData, full.currentRecord))
+                            opacity: (modelData.x && full.currentReset && modelData.x !== full.currentReset) ? 0.35 : 0.85
+                            Layout.alignment: Qt.AlignBottom
+                            Layout.preferredHeight: Math.max(3, Kirigami.Units.gridUnit * full.sampleFraction(modelData, full.currentRecord))
+                        }
+                    }
+
+                    Text {
+                        text: i18n("No samples yet — refresh populates")
+                        color: Kirigami.Theme.textColor
+                        visible: !full.currentRecord || !full.currentRecord.samples || full.currentRecord.samples.length === 0
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: (full.currentRecord && full.currentRecord.ok === false)
+                        ? String(full.currentRecord.error || "unavailable") : full.errorText
+                    color: "#d64541"
+                    wrapMode: Text.Wrap
+                    visible: text.length > 0
                 }
             }
+        }
 
-            Text {
-                text: i18n("No samples yet — refresh populates")
-                color: Kirigami.Theme.textColor
-                visible: full.samples.length === 0
-                opacity: 0.7
+        // ---- settings body ----
+        Flickable {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentHeight: settingsCol.implicitHeight
+            clip: true
+            visible: full.currentTab === "settings"
+
+            ColumnLayout {
+                id: settingsCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Kirigami.Units.smallSpacing
+
+                Text {
+                    text: i18n("Panel providers")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                    font.pixelSize: (Kirigami.Units.fontSize | 0)
+                }
+
+                Repeater {
+                    model: full.registry
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        readonly property var prov: modelData
+                        readonly property bool isConfigured: full.configured.indexOf(prov.id) >= 0
+                        readonly property var rec: full.providers[prov.id] || null
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            PlasmaComponents.CheckBox {
+                                checked: full.panelTicked(parent.parent.prov.id)
+                                enabled: parent.parent.isConfigured
+                                onToggled: full.togglePanel(parent.parent.prov.id, checked)
+                            }
+
+                            Text {
+                                text: parent.parent.prov.label + " (" + parent.parent.prov.slug + ")"
+                                color: Kirigami.Theme.textColor
+                                opacity: parent.parent.isConfigured ? 1.0 : 0.55
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Text {
+                                text: !parent.parent.isConfigured ? i18n("not configured")
+                                    : (parent.parent.rec && parent.parent.rec.ok === false ? i18n("error") : i18n("configured"))
+                                color: Kirigami.Theme.textColor
+                                opacity: 0.6
+                                font.pixelSize: (Kirigami.Units.fontSize - 2) | 0
+                            }
+
+                            PlasmaComponents.Button {
+                                text: "!"
+                                onClicked: Qt.openUrlExternally(parent.parent.prov.url)
+                            }
+
+                            PlasmaComponents.Button {
+                                text: i18n("Import")
+                                enabled: !full.loading
+                                onClicked: full.storeForRequested(parent.parent.prov.id)
+                            }
+
+                            PlasmaComponents.Button {
+                                text: i18n("Remove")
+                                visible: parent.parent.isConfigured
+                                enabled: !full.loading
+                                onClicked: full.removeRequested(parent.parent.prov.id)
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Kirigami.Units.gridUnit * 1.6
+                            text: parent.prov.hint
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.65
+                            font.pixelSize: (Kirigami.Units.fontSize - 2) | 0
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+
+                Text {
+                    text: i18n("Provider slug on the panel")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: ["auto", "always", "never"]
+
+                        PlasmaComponents.Button {
+                            text: modelData
+                            checkable: true
+                            checked: full.slugMode() === modelData
+                            onClicked: full.slugModeChanged(modelData)
+                        }
+                    }
+                }
+
+                Text {
+                    text: i18n("Tab order")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents.Button {
+                        text: i18n("Alphabetical")
+                        checkable: true
+                        checked: ((full.config.popup && full.config.popup.tabOrder) || "alpha") === "alpha"
+                        onClicked: full.tabOrderChanged("alpha")
+                    }
+
+                    PlasmaComponents.Button {
+                        text: i18n("Manual")
+                        checkable: true
+                        checked: (full.config.popup && full.config.popup.tabOrder) === "manual"
+                        onClicked: full.tabOrderChanged("manual:" + full.manualOrder().join(","))
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: (full.config.popup && full.config.popup.tabOrder) === "manual"
+                    spacing: 2
+
+                    Repeater {
+                        model: full.manualOrder()
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            readonly property string pid: modelData
+
+                            Text {
+                                text: full.labelOf(pid)
+                                color: Kirigami.Theme.textColor
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            PlasmaComponents.Button {
+                                text: "↑"
+                                onClicked: full.moveInOrder(pid, -1)
+                            }
+
+                            PlasmaComponents.Button {
+                                text: "↓"
+                                onClicked: full.moveInOrder(pid, 1)
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: i18n("Figures font")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: [
+                            { "preset": "auto", "label": "Auto" },
+                            { "preset": "blexmono", "label": "BlexMono" },
+                            { "preset": "firacode", "label": "Fira Code" },
+                            { "preset": "inter", "label": "Inter" },
+                            { "preset": "system", "label": "System mono" }
+                        ]
+
+                        PlasmaComponents.Button {
+                            text: modelData.label
+                            checkable: true
+                            checked: full.fontPreset() === modelData.preset
+                            enabled: full.fontAvailable(modelData.preset)
+                            onClicked: full.fontChanged(modelData.preset)
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: i18n("Amounts and percents use the chosen figure font. Labels stay in your system font.")
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.65
+                    font.pixelSize: (Kirigami.Units.fontSize - 2) | 0
+                    wrapMode: Text.Wrap
+                }
             }
         }
 
-        Text {
-            Layout.fillWidth: true
-            text: full.errorText
-            color: "#d64541"
-            wrapMode: Text.Wrap
-            visible: text.length > 0
-        }
-
+        // ---- persistent footer ----
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
@@ -226,21 +704,48 @@ Item {
             }
 
             Text {
-                text: full.fetchedAt ? i18n("Checked %1", Qt.formatDateTime(new Date(full.fetchedAt), "HH:mm:ss")) : i18n("Not checked yet")
+                text: full.currentRecord && full.currentRecord.fetched_at
+                    ? i18n("Checked %1", Qt.formatDateTime(new Date(full.currentRecord.fetched_at), "HH:mm:ss"))
+                    : i18n("Not checked yet")
                 color: Kirigami.Theme.textColor
                 opacity: 0.7
             }
 
-            Item {
-                Layout.fillWidth: true
-            }
+            Item { Layout.fillWidth: true }
 
             PlasmaComponents.Button {
                 icon.name: "dialog-password"
                 text: ""
                 enabled: !full.loading
-                onClicked: full.keyRequested()
+                onClicked: full.storeRequested(full.currentTab)
+            }
+
+            PlasmaComponents.Button {
+                icon.name: "configure-symbolic"
+                text: ""
+                onClicked: {
+                    full.currentTab = "settings";
+                    full.activeTabChanged("settings");
+                }
             }
         }
+    }
+
+    function manualOrder() {
+        var order = (config.popup && config.popup.order) || [];
+        var missing = registry.map(function (p) { return p.id; })
+            .filter(function (id) { return order.indexOf(id) < 0; });
+        return order.filter(function (id) { return meta(id) !== null; }).concat(missing);
+    }
+
+    function moveInOrder(pid, delta) {
+        var order = manualOrder();
+        var i = order.indexOf(pid);
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= order.length) return;
+        var tmp = order[i];
+        order[i] = order[j];
+        order[j] = tmp;
+        tabOrderChanged("manual:" + order.join(","));
     }
 }

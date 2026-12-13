@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Fetch FreeInference daily quota via one minimal inference ping.
+"""frinquwi shared core: multi-provider quota fetching.
 
-The quota object (remaining/spent/limit/reset) is returned by the
-OpenAI-compatible endpoint in usage.quota on every completion.
-The API key lives in ~/.config/frinquwi/.env as
-FREEINFERENCE_API_KEY (or FREEINFERENCE). Default mode sends a
-max_tokens=1 request and prints normalized JSON on stdout.
---store-clipboard mode grabs the clipboard via wl-paste/xclip,
-validates the hyi- key, and stores it in that file (mode 0600).
+One registry of providers, each with an endpoint(s) that yields a
+normalized quota record. Default mode refreshes every configured
+provider (key present in ~/.config/frinquwi/.env) and writes the
+state file at ~/.local/state/frinquwi/state.json. --cached reads
+that file without touching the network. --store-clipboard imports
+a key from the clipboard: with --provider it is targeted, without
+it the provider is auto-detected by format/context scoring plus
+a live probe (never stored unless a probe succeeds).
+
 No key material is ever printed. Errors are JSON on stdout too.
+State and config are written atomically (0600 via mkstemp).
 """
 
 import json
@@ -23,9 +26,102 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-ENDPOINT = "https://freeinference.org/v1/chat/completions"
-MODEL = "glm-5.3-flash"
 UA = "frinquwi"
+STATE_VERSION = 2
+
+# Provider registry. kind: "ping" (quota rides a completion),
+# "get" (dedicated usage endpoint), "headers" (quota in response
+# headers of a tiny completion), "cost_only" (no remaining API).
+PROVIDERS = {
+    "freeinference": {
+        "label": "FreeInference", "slug": "FI",
+        "env": ["FREEINFERENCE_API_KEY", "FREEINFERENCE"],
+        "kind": "ping",
+        "key_hint": "Dashboard -> API Keys -> create a key (starts with hyi-).",
+        "key_url": "https://freeinference.org/dashboard",
+        "aliases": ["freeinference", "hyi"],
+    },
+    "openrouter": {
+        "label": "OpenRouter", "slug": "OR",
+        "env": ["OPENROUTER_API_KEY"],
+        "kind": "get",
+        "url": "https://openrouter.ai/api/v1/key",
+        "key_hint": "Settings -> API Keys -> create a key. An inference key is enough.",
+        "key_url": "https://openrouter.ai/settings/keys",
+        "aliases": ["openrouter", "sk-or"],
+    },
+    "nous": {
+        "label": "Nous Portal", "slug": "NP",
+        "env": ["NOUS_API_KEY", "NOUS_AGENT_KEY", "NOUS_TOKEN"],
+        "kind": "get",
+        "url": "https://portal.nousresearch.com/api/oauth/account",
+        "key_hint": "Copy your Hermes agent key or OAuth token. Nous has no plain portal API key for this.",
+        "key_url": "https://portal.nousresearch.com/billing",
+        "aliases": ["nous", "portal"],
+    },
+    "opencode": {
+        "label": "OpenCode", "slug": "OC",
+        "env": ["OPENCODE_CONSOLE_API_KEY", "OPENCODE_API_KEY"],
+        "kind": "get",
+        "url": "https://opencode.ai/console/api/v2/budgets/members",
+        "key_hint": "Console -> Account -> Personal API keys -> create an oc_sk_ key with the Read-only preset. The Zen inference key does not work here.",
+        "key_url": "https://opencode.ai/docs/console/api/",
+        "aliases": ["opencode", "oc_sk", "console"],
+    },
+    "deepseek": {
+        "label": "DeepSeek", "slug": "DS",
+        "env": ["DEEPSEEK_API_KEY"],
+        "kind": "get",
+        "url": "https://api.deepseek.com/user/balance",
+        "key_hint": "DeepSeek Platform -> API keys -> create a key.",
+        "key_url": "https://platform.deepseek.com",
+        "aliases": ["deepseek"],
+    },
+    "vercel": {
+        "label": "Vercel AI Gateway", "slug": "VC",
+        "env": ["AI_GATEWAY_API_KEY", "VERCEL_API_KEY"],
+        "kind": "get",
+        "url": "https://ai-gateway.vercel.sh/v1/credits",
+        "key_hint": "Vercel dashboard -> AI Gateway -> API keys -> create a gateway key.",
+        "key_url": "https://vercel.com/docs/ai-gateway",
+        "aliases": ["vercel"],
+    },
+    "cerebras": {
+        "label": "Cerebras", "slug": "CE",
+        "env": ["CEREBRAS_API_KEY"],
+        "kind": "headers",
+        "models_url": "https://api.cerebras.ai/v1/models",
+        "chat_url": "https://api.cerebras.ai/v1/chat/completions",
+        "key_hint": "Cerebras Console -> API Keys -> create a key.",
+        "key_url": "https://cloud.cerebras.ai",
+        "aliases": ["cerebras"],
+    },
+    "groq": {
+        "label": "Groq", "slug": "GQ",
+        "env": ["GROQ_API_KEY"],
+        "kind": "headers",
+        "models_url": "https://api.groq.com/openai/v1/models",
+        "chat_url": "https://api.groq.com/openai/v1/chat/completions",
+        "key_hint": "Groq Console -> API Keys -> create a key.",
+        "key_url": "https://console.groq.com/keys",
+        "aliases": ["groq"],
+    },
+    "kilocode": {
+        "label": "Kilo Code", "slug": "KC",
+        "env": ["KILOCODE_API_KEY"],
+        "kind": "cost_only",
+        "models_url": "https://ai-gateway.kilo.ai/api/v1/models",
+        "key_hint": "Kilo dashboard -> API Keys -> create a Gateway key. Kilo exposes per-request cost only, no remaining balance.",
+        "key_url": "https://kilo.ai/docs/getting-started/setup-authentication",
+        "aliases": ["kilo", "kilocode", "gateway"],
+    },
+}
+
+
+class ProviderError(Exception):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 def home_dir() -> str:
@@ -41,95 +137,13 @@ def env_path() -> str:
     return os.path.join(config_dir(), ".env")
 
 
-def find_key() -> str:
-    try:
-        with open(env_path(), encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                m = re.match(r"\s*(?:export\s+)?(FREEINFERENCE_API_KEY|FREEINFERENCE)\s*=\s*(\S+)", line)
-                if m:
-                    val = m.group(2).strip("\"'")
-                    if val.startswith("hyi-") and len(val) > 10:
-                        return val
-    except OSError:
-        pass
-    return ""
-
-
-def grab_clipboard() -> str:
-    for cmd in (["wl-paste", "-n"], ["xclip", "-selection", "clipboard", "-o"]):
-        try:
-            out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
-            continue
-        text = (out.stdout or "").strip()
-        m = re.search(r"hyi-[A-Za-z0-9_-]{10,}", text)
-        if m:
-            return m.group(0)
-    return ""
-
-
-def store_key(key: str) -> bool:
-    if not (key.startswith("hyi-") and len(key) > 10):
-        return False
-    cfg = config_dir()
-    os.makedirs(cfg, mode=0o700, exist_ok=True)
-    try:
-        os.chmod(cfg, 0o700)
-    except OSError:
-        pass
-    dst = env_path()
-    fd, tmp = tempfile.mkstemp(dir=cfg, prefix=".env.tmp.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write("FREEINFERENCE_API_KEY=" + key + "\n")
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, dst)
-        os.chmod(dst, 0o600)
-    except OSError:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        return False
-    return True
+def config_path() -> str:
+    return os.path.join(config_dir(), "config.json")
 
 
 def state_path() -> str:
     xdg = os.environ.get("XDG_STATE_HOME") or os.path.join(home_dir(), ".local", "state")
     return os.path.join(xdg, "frinquwi", "state.json")
-
-
-def load_state():
-    try:
-        with open(state_path(), encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    if _float_or_none(data.get("remaining_usd")) is None:
-        return None
-    return data
-
-
-def save_state(state: dict) -> bool:
-    path = state_path()
-    cfg = os.path.dirname(path)
-    tmp = ""
-    try:
-        os.makedirs(cfg, mode=0o700, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=cfg, prefix=".state.tmp.")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(state, fh)
-        os.replace(tmp, path)
-    except OSError:
-        if tmp:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-        return False
-    return True
 
 
 def _float_or_none(value: object):
@@ -151,127 +165,882 @@ def _int_or(value: object, default: int = -1) -> int:
     return default if parsed is None else int(parsed)
 
 
+def _atomic_write_json(path: str, obj: dict) -> bool:
+    cfg = os.path.dirname(path)
+    tmp = ""
+    try:
+        os.makedirs(cfg, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=cfg, prefix=".tmp.")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+    return True
+
+
+def _read_env_vars() -> dict:
+    out = {}
+    try:
+        with open(env_path(), encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                m = re.match(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\S+)", line)
+                if m and m.group(1) not in out:
+                    out[m.group(1)] = m.group(2).strip("\"'")
+    except OSError:
+        pass
+    return out
+
+
+def find_key(pid: str) -> str:
+    info = PROVIDERS.get(pid)
+    if not info:
+        return ""
+    env = _read_env_vars()
+    for name in info["env"]:
+        val = env.get(name, "")
+        if pid == "freeinference":
+            if val.startswith("hyi-") and len(val) > 10:
+                return val
+        elif val and len(val) >= 8:
+            return val
+    return ""
+
+
+def configured_ids() -> list:
+    return [pid for pid in PROVIDERS if find_key(pid)]
+
+
+def _write_env_var(name: str, value: str) -> bool:
+    cfg = config_dir()
+    try:
+        os.makedirs(cfg, mode=0o700, exist_ok=True)
+    except OSError:
+        pass
+    dst = env_path()
+    lines = []
+    replaced = False
+    try:
+        with open(dst, encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if re.match(rf"\s*(?:export\s+)?{re.escape(name)}\s*=", line):
+                    if not replaced:
+                        lines.append(f"{name}={value}\n")
+                        replaced = True
+                else:
+                    lines.append(line if line.endswith("\n") else line + "\n")
+    except OSError:
+        pass
+    if not replaced:
+        lines.append(f"{name}={value}\n")
+    tmp = ""
+    try:
+        fd, tmp = tempfile.mkstemp(dir=cfg, prefix=".env.tmp.")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.writelines(lines)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dst)
+        os.chmod(dst, 0o600)
+    except OSError:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+    return True
+
+
+def _remove_env_vars(names: list) -> bool:
+    dst = env_path()
+    if not os.path.isfile(dst):
+        return True
+    try:
+        with open(dst, encoding="utf-8", errors="ignore") as fh:
+            kept = [l for l in fh
+                    if not any(re.match(rf"\s*(?:export\s+)?{re.escape(n)}\s*=", l) for n in names)]
+    except OSError:
+        return False
+    tmp = ""
+    try:
+        fd, tmp = tempfile.mkstemp(dir=config_dir(), prefix=".env.tmp.")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.writelines(kept)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dst)
+        os.chmod(dst, 0o600)
+    except OSError:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+    return True
+
+
+def default_config() -> dict:
+    return {
+        "panel": {"providers": ["freeinference"], "slugMode": "auto"},
+        "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys()), "activeTab": ""},
+        "font": {"family": "auto"},
+    }
+
+
+def load_config() -> dict:
+    cfg = default_config()
+    try:
+        with open(config_path(), encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return cfg
+    if not isinstance(raw, dict):
+        return cfg
+    for section in cfg:
+        if isinstance(raw.get(section), dict):
+            cfg[section].update(raw[section])
+    return cfg
+
+
+def save_config_patch(patch: dict) -> bool:
+    cfg = load_config()
+    for section, values in patch.items():
+        if isinstance(values, dict):
+            cfg.setdefault(section, {}).update(values)
+        else:
+            cfg[section] = values
+    return _atomic_write_json(config_path(), cfg)
+
+
+def migrate_state(raw) -> dict:
+    if not isinstance(raw, dict):
+        return {"version": STATE_VERSION, "primary": "freeinference", "providers": {}}
+    if isinstance(raw.get("providers"), dict):
+        raw.setdefault("version", STATE_VERSION)
+        raw.setdefault("primary", "freeinference")
+        return raw
+    # Legacy single-provider state -> wrap as the freeinference record.
+    providers = {}
+    if _float_or_none(raw.get("remaining_usd")) is not None:
+        info = PROVIDERS["freeinference"]
+        providers["freeinference"] = {
+            "ok": True, "provider": "freeinference", "label": info["label"], "slug": info["slug"],
+            "unit": "usd", "remaining_usd": _num_or(raw.get("remaining_usd")),
+            "limit_usd": _num_or(raw.get("quota_usd")), "spent_usd": _num_or(raw.get("spent_usd")),
+            "primary_remaining": _num_or(raw.get("remaining_usd")),
+            "primary_limit": _num_or(raw.get("quota_usd")),
+            "reset_at": str(raw.get("reset_at", "")), "scope": str(raw.get("scope", "")),
+            "window": str(raw.get("window", "")), "fetched_at": str(raw.get("fetched_at", "")),
+            "extras": {
+                "cost_usd": _num_or(raw.get("cost_usd")),
+                "total_tokens": _int_or(raw.get("total_tokens")),
+                "model": str(raw.get("model", "")),
+            },
+            "windows": [], "samples": raw.get("samples") if isinstance(raw.get("samples"), list) else [],
+        }
+    merged = dict(raw)
+    merged.update({"version": STATE_VERSION, "primary": "freeinference", "providers": providers})
+    return merged
+
+
+def load_state():
+    try:
+        with open(state_path(), encoding="utf-8") as fh:
+            return migrate_state(json.load(fh))
+    except (OSError, ValueError):
+        return migrate_state(None)
+
+
+def save_state(state: dict) -> bool:
+    state["version"] = STATE_VERSION
+    mirror = legacy_mirror(state)
+    merged = dict(state)
+    merged.update(mirror)
+    return _atomic_write_json(state_path(), merged)
+
+
+def legacy_mirror(state: dict) -> dict:
+    """Top-level legacy fields mirroring the primary record (old adapters)."""
+    providers = state.get("providers") or {}
+    pid = pick_primary(state)
+    rec = providers.get(pid) or {}
+    if not rec or rec.get("ok") is False:
+        return {}
+    extras = rec.get("extras") or {}
+    return {
+        "remaining_usd": _num_or(rec.get("remaining_usd")),
+        "spent_usd": _num_or(rec.get("spent_usd")),
+        "quota_usd": _num_or(rec.get("limit_usd")),
+        "reset_at": str(rec.get("reset_at", "")),
+        "scope": str(rec.get("scope", "")),
+        "window": str(rec.get("window", "")),
+        "cost_usd": _num_or(extras.get("cost_usd")),
+        "total_tokens": _int_or(extras.get("total_tokens")),
+        "prompt_tokens": _int_or(extras.get("prompt_tokens")),
+        "completion_tokens": _int_or(extras.get("completion_tokens")),
+        "model": str(extras.get("model", "")),
+        "fetched_at": str(rec.get("fetched_at", "")),
+        "samples": rec.get("samples") if isinstance(rec.get("samples"), list) else [],
+    }
+
+
+def pick_primary(state: dict) -> str:
+    cfg = load_config()
+    configured = configured_ids()
+    for pid in (cfg.get("panel") or {}).get("providers") or []:
+        if pid in configured:
+            return pid
+    if configured:
+        return configured[0]
+    if state.get("primary") in PROVIDERS:
+        return state["primary"]
+    return "freeinference"
+
+
+def probe_fonts() -> dict:
+    families = ""
+    try:
+        out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=5)
+        families = (out.stdout or "").lower()
+    except (OSError, subprocess.SubprocessError):
+        families = ""
+    def present(*names):
+        return any(n in families for n in names)
+    return {
+        "blexmono": present("blexmono nerd font mono", "blexmono"),
+        "firacode": present("fira code"),
+        "inter": present("inter"),
+        "plexmono": present("ibm plex mono"),
+        "system": True,
+    }
+
+
+def build_output(state: dict, cached: bool) -> dict:
+    primary = pick_primary(state)
+    records = state.get("providers") or {}
+    any_ok = any(isinstance(r, dict) and r.get("ok") for r in records.values())
+    out = {
+        "ok": any_ok,
+        "cached": cached,
+        "primary": primary,
+        "providers": records,
+        "configured": configured_ids(),
+        "config": load_config(),
+        "fonts": probe_fonts(),
+        "error": "" if any_ok else "no cached quota yet; press Refresh",
+    }
+    out.update(legacy_mirror(state))
+    return out
+
+
+def http(method: str, url: str, token: str = "", body=None):
+    headers = {"User-Agent": UA}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, headers=headers, data=data, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read().decode("utf-8", "ignore")
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            err = json.loads(exc.read().decode("utf-8", "ignore"))
+            if isinstance(err, dict):
+                e = err.get("error")
+                detail = str(e.get("message", e) if isinstance(e, dict) else e)[:160]
+        except Exception:
+            pass
+        raise ProviderError(f"http {exc.code}" + (f": {detail}" if detail else ""), status=exc.code)
+    except ProviderError:
+        raise
+    except Exception as exc:
+        raise ProviderError(f"{type(exc).__name__}: {exc}"[:200])
+
+
+def http_json(method: str, url: str, token: str = "", body=None):
+    _, _, text = http(method, url, token, body)
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise ProviderError("unparsable response from provider")
+
+
+def base_record(pid: str) -> dict:
+    info = PROVIDERS[pid]
+    return {
+        "ok": True, "provider": pid, "label": info["label"], "slug": info["slug"],
+        "unit": "usd", "remaining_usd": -1.0, "limit_usd": -1.0, "spent_usd": -1.0,
+        "primary_remaining": -1.0, "primary_limit": -1.0,
+        "reset_at": "", "scope": "", "window": "",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "extras": {}, "windows": [], "samples": [],
+    }
+
+
+def fetch_freeinference(token: str) -> dict:
+    data = http_json("POST", "https://freeinference.org/v1/chat/completions", token, {
+        "model": "glm-5.3-flash",
+        "messages": [{"role": "user", "content": "hi"}],
+        "max_tokens": 1,
+    })
+    if not isinstance(data, dict):
+        raise ProviderError("unparsable response from provider")
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    quota = usage.get("quota") if isinstance(usage.get("quota"), dict) else {}
+    remaining = _float_or_none(quota.get("remaining_usd"))
+    if remaining is None or remaining < 0:
+        raise ProviderError("response carried no usable usage.quota object")
+    rec = base_record("freeinference")
+    rec.update({
+        "remaining_usd": remaining,
+        "limit_usd": _num_or(quota.get("quota_usd")),
+        "spent_usd": _num_or(quota.get("spent_usd")),
+        "primary_remaining": remaining,
+        "primary_limit": _num_or(quota.get("quota_usd")),
+        "reset_at": str(quota.get("reset_at", "")),
+        "scope": str(quota.get("scope", "")),
+        "window": str(quota.get("window", "")),
+    })
+    rec["extras"] = {
+        "cost_usd": _num_or(usage.get("cost_usd")),
+        "total_tokens": _int_or(usage.get("total_tokens")),
+        "prompt_tokens": _int_or(usage.get("prompt_tokens")),
+        "completion_tokens": _int_or(usage.get("completion_tokens")),
+        "model": str(data.get("model", "glm-5.3-flash")),
+    }
+    return rec
+
+
+def fetch_openrouter(token: str) -> dict:
+    data = http_json("GET", "https://openrouter.ai/api/v1/key", token)
+    d = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(d, dict):
+        raise ProviderError("unparsable response from provider")
+    rec = base_record("openrouter")
+    budget = d.get("effective_budget") if isinstance(d.get("effective_budget"), dict) else {}
+    free_req = d.get("free_model_daily_requests") if isinstance(d.get("free_model_daily_requests"), dict) else {}
+    remaining_usd = _float_or_none(budget.get("remaining_usd"))
+    if remaining_usd is None:
+        remaining_usd = _float_or_none(d.get("limit_remaining"))
+    if remaining_usd is not None and remaining_usd >= 0:
+        rec.update({
+            "remaining_usd": remaining_usd,
+            "limit_usd": _num_or(budget.get("limit_usd"), _num_or(d.get("limit"))),
+            "spent_usd": _num_or(budget.get("spend_usd"), _num_or(d.get("usage_monthly"))),
+            "primary_remaining": remaining_usd,
+            "primary_limit": _num_or(budget.get("limit_usd"), _num_or(d.get("limit"))),
+            "window": str(budget.get("reset_interval", "") or ""),
+            "reset_at": str(budget.get("resets_at", "") or ""),
+        })
+    elif free_req:
+        rem = _float_or_none(free_req.get("remaining"))
+        lim = _float_or_none(free_req.get("limit"))
+        rec.update({
+            "unit": "requests",
+            "primary_remaining": -1.0 if rem is None else rem,
+            "primary_limit": -1.0 if lim is None else lim,
+            "window": "day (free models)",
+        })
+    else:
+        raise ProviderError("no quota fields in /key response")
+    rec["extras"] = {
+        "is_free_tier": bool(d.get("is_free_tier")),
+        "usage_daily": _num_or(d.get("usage_daily")),
+        "usage_weekly": _num_or(d.get("usage_weekly")),
+        "usage_monthly": _num_or(d.get("usage_monthly")),
+        "free_used": _num_or(free_req.get("used")),
+        "free_limit": _num_or(free_req.get("limit")),
+        "free_remaining": _num_or(free_req.get("remaining")),
+    }
+    return rec
+
+
+def fetch_nous(token: str) -> dict:
+    data = http_json("GET", "https://portal.nousresearch.com/api/oauth/account", token)
+    if not isinstance(data, dict):
+        raise ProviderError("unparsable response from provider")
+    psa = data.get("paid_service_access") if isinstance(data.get("paid_service_access"), dict) else {}
+    sub = data.get("subscription") if isinstance(data.get("subscription"), dict) else {}
+    remaining = _float_or_none(psa.get("total_usable_credits"))
+    if remaining is None:
+        parts = [v for v in (_float_or_none(psa.get("purchased_credits_remaining")),
+                             _float_or_none(sub.get("credits_remaining"))) if v is not None]
+        remaining = sum(parts) if parts else None
+    if remaining is None:
+        raise ProviderError("no credit fields in portal account response")
+    rec = base_record("nous")
+    rec.update({
+        "remaining_usd": remaining,
+        "primary_remaining": remaining,
+        "reset_at": str(sub.get("current_period_end", "")),
+        "window": "credits",
+    })
+    rec["extras"] = {
+        "plan": str(sub.get("plan", "")),
+        "tier": str(sub.get("tier", "")),
+        "monthly_credits": _num_or(sub.get("monthly_credits")),
+        "subscription_credits_remaining": _num_or(sub.get("credits_remaining")),
+        "purchased_credits_remaining": _num_or(data.get("purchased_credits_remaining")),
+        "member_spend_cap_remaining_usd": _num_or(psa.get("member_spend_cap_remaining_usd")),
+    }
+    return rec
+
+
+def fetch_opencode(token: str) -> dict:
+    data = http_json("GET", "https://opencode.ai/console/api/v2/budgets/members", token)
+    rows = data if isinstance(data, list) else (data.get("data") if isinstance(data, dict) else None)
+    if not isinstance(rows, list) or not rows:
+        raise ProviderError("no budget rows in response")
+    def spent(row):
+        v = _float_or_none(row.get("spent_micro_cents")) if isinstance(row, dict) else None
+        return -1.0 if v is None else v
+    row = max((r for r in rows if isinstance(r, dict)), key=spent, default={})
+    limit_c = _float_or_none(row.get("limit_micro_cents"))
+    spent_c = _float_or_none(row.get("spent_micro_cents"))
+    rec = base_record("opencode")
+    spent_usd = -1.0 if spent_c is None else spent_c / 100000.0
+    limit_usd = -1.0 if limit_c is None else limit_c / 100000.0
+    remaining = (limit_usd - spent_usd) if (limit_usd >= 0 and spent_usd >= 0) else -1.0
+    rec.update({
+        "remaining_usd": remaining,
+        "limit_usd": limit_usd,
+        "spent_usd": spent_usd,
+        "primary_remaining": remaining,
+        "primary_limit": limit_usd,
+        "window": "monthly budget",
+        "scope": "workspace",
+    })
+    rec["extras"] = {"exceeded": bool(row.get("exceeded"))}
+    return rec
+
+
+def fetch_deepseek(token: str) -> dict:
+    data = http_json("GET", "https://api.deepseek.com/user/balance", token)
+    infos = data.get("balance_infos") if isinstance(data, dict) else None
+    if not isinstance(infos, list) or not infos:
+        raise ProviderError("no balance_infos in response")
+    chosen = next((b for b in infos if isinstance(b, dict) and b.get("currency") == "USD"), infos[0])
+    if not isinstance(chosen, dict):
+        raise ProviderError("unparsable balance entry")
+    remaining = _float_or_none(chosen.get("total_balance"))
+    if remaining is None:
+        raise ProviderError("no total_balance in response")
+    rec = base_record("deepseek")
+    rec.update({
+        "remaining_usd": remaining,
+        "primary_remaining": remaining,
+        "window": "wallet",
+    })
+    rec["extras"] = {
+        "currency": str(chosen.get("currency", "")),
+        "granted_balance": _num_or(chosen.get("granted_balance")),
+        "topped_up_balance": _num_or(chosen.get("topped_up_balance")),
+        "is_available": bool(data.get("is_available")),
+    }
+    return rec
+
+
+def fetch_vercel(token: str) -> dict:
+    data = http_json("GET", "https://ai-gateway.vercel.sh/v1/credits", token)
+    found = {}
+
+    def walk(o, depth=0):
+        if depth > 3 or found:
+            return
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k.lower() in ("balance", "remaining", "credits") and _float_or_none(v) is not None:
+                    found["remaining"] = _float_or_none(v)
+                    return
+                walk(v, depth + 1)
+                if found:
+                    return
+    walk(data)
+    if "remaining" not in found:
+        raise ProviderError("no balance field in credits response")
+    rec = base_record("vercel")
+    rec.update({
+        "remaining_usd": found["remaining"],
+        "primary_remaining": found["remaining"],
+        "window": "credits",
+    })
+    spent = None
+    if isinstance(data, dict):
+        for k in ("total_spent", "spent", "usage"):
+            spent = _float_or_none(data.get(k))
+            if spent is not None:
+                break
+    rec["spent_usd"] = -1.0 if spent is None else spent
+    rec["extras"] = {"spent_usd": rec["spent_usd"]}
+    return rec
+
+
+def _pick_chat_model(models_url: str, token: str) -> str:
+    data = http_json("GET", models_url, token)
+    items = data.get("data") if isinstance(data, dict) else None
+    ids = [m.get("id") for m in items if isinstance(m, dict) and m.get("id")] if isinstance(items, list) else []
+    bad = ("whisper", "tts", "embed", "orpheus", "guard", "safeguard", "audio")
+    chat = [i for i in ids if not any(b in str(i).lower() for b in bad)]
+    if not chat:
+        raise ProviderError("no chat model available for header probe")
+    return chat[0]
+
+
+def fetch_headers(pid: str, token: str) -> dict:
+    info = PROVIDERS[pid]
+    model = _pick_chat_model(info["models_url"], token)
+    _, headers, text = http("POST", info["chat_url"], token, {
+        "model": model,
+        "messages": [{"role": "user", "content": "hi"}],
+        "max_tokens": 1,
+    })
+    windows = []
+    scopes = ("minute", "hour", "day")
+    minute = {}
+    for scope in scopes:
+        rem_req = _float_or_none(headers.get(f"x-ratelimit-remaining-requests-{scope}"))
+        lim_req = _float_or_none(headers.get(f"x-ratelimit-limit-requests-{scope}"))
+        rem_tok = _float_or_none(headers.get(f"x-ratelimit-remaining-tokens-{scope}"))
+        lim_tok = _float_or_none(headers.get(f"x-ratelimit-limit-tokens-{scope}"))
+        if rem_req is not None or rem_tok is not None:
+            windows.append({
+                "scope": scope,
+                "remaining_requests": -1.0 if rem_req is None else rem_req,
+                "limit_requests": -1.0 if lim_req is None else lim_req,
+                "remaining_tokens": -1.0 if rem_tok is None else rem_tok,
+                "limit_tokens": -1.0 if lim_tok is None else lim_tok,
+                "reset": "",
+            })
+    if not windows:
+        rem_req = _float_or_none(headers.get("x-ratelimit-remaining-requests"))
+        lim_req = _float_or_none(headers.get("x-ratelimit-limit-requests"))
+        rem_tok = _float_or_none(headers.get("x-ratelimit-remaining-tokens"))
+        lim_tok = _float_or_none(headers.get("x-ratelimit-limit-tokens"))
+        if rem_req is not None or rem_tok is not None:
+            windows.append({
+                "scope": "rolling",
+                "remaining_requests": -1.0 if rem_req is None else rem_req,
+                "limit_requests": -1.0 if lim_req is None else lim_req,
+                "remaining_tokens": -1.0 if rem_tok is None else rem_tok,
+                "limit_tokens": -1.0 if lim_tok is None else lim_tok,
+                "reset": str(headers.get("x-ratelimit-reset-requests", "")),
+            })
+    if not windows:
+        raise ProviderError("no rate-limit headers in completion response")
+    rec = base_record(pid)
+    day = next((w for w in windows if w["scope"] == "day"), windows[-1])
+    rec.update({
+        "unit": "tokens",
+        "primary_remaining": day["remaining_tokens"],
+        "primary_limit": day["limit_tokens"],
+        "window": day["scope"],
+        "reset_at": str(day.get("reset", "")),
+    })
+    usage = {}
+    parsed = json.loads(text) if text else None
+    if isinstance(parsed, dict) and isinstance(parsed.get("usage"), dict):
+        usage = {k: _num_or(v) for k, v in parsed["usage"].items() if _float_or_none(v) is not None}
+    rec["extras"] = {"model": model, "usage": usage}
+    rec["windows"] = windows
+    return rec
+
+
+FETCHERS = {
+    "freeinference": fetch_freeinference,
+    "openrouter": fetch_openrouter,
+    "nous": fetch_nous,
+    "opencode": fetch_opencode,
+    "deepseek": fetch_deepseek,
+    "vercel": fetch_vercel,
+    "cerebras": lambda t: fetch_headers("cerebras", t),
+    "groq": lambda t: fetch_headers("groq", t),
+}
+
+
+def sample_point(rec: dict) -> dict:
+    r = rec.get("primary_remaining", rec.get("remaining_usd", -1))
+    lim = rec.get("primary_limit", rec.get("limit_usd", -1))
+    return {
+        "t": int(time.time() * 1000),
+        "r": _num_or(r, 0.0),
+        "l": _num_or(lim, 0.0),
+        "x": str(rec.get("reset_at", "")),
+    }
+
+
+def refresh_provider(state: dict, pid: str, token: str) -> dict:
+    info = PROVIDERS[pid]
+    providers = state.setdefault("providers", {})
+    if pid == "kilocode":
+        rec = base_record(pid)
+        rec.update({
+            "ok": False,
+            "error": "Kilo Gateway exposes per-request cost only; no remaining-balance endpoint found.",
+            "available": False,
+        })
+        providers[pid] = rec
+        return rec
+    try:
+        rec = FETCHERS[pid](token)
+    except ProviderError as exc:
+        rec = base_record(pid)
+        rec.update({"ok": False, "error": str(exc)[:200]})
+        providers[pid] = rec
+        return rec
+    prev = providers.get(pid) or {}
+    prev_samples = prev.get("samples") if isinstance(prev.get("samples"), list) else []
+    clean = []
+    for s in prev_samples:
+        if isinstance(s, dict):
+            r = _float_or_none(s.get("r"))
+            if r is not None and r >= 0:
+                clean.append({
+                    "t": _int_or(s.get("t"), 0), "r": r,
+                    "l": _num_or(s.get("l"), 0.0), "x": str(s.get("x", "")),
+                })
+    clean.append(sample_point(rec))
+    rec["samples"] = clean[-48:]
+    providers[pid] = rec
+    return rec
+
+
+def grab_clipboard_text() -> str:
+    for cmd in (["wl-paste", "-n"], ["xclip", "-selection", "clipboard", "-o"]):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        text = (out.stdout or "").strip()
+        if text:
+            return text
+    return ""
+
+
+def extract_candidates(text: str) -> list:
+    seen = []
+    for tok in re.findall(r"[A-Za-z0-9_\-\.]{8,}", text or ""):
+        tok = tok.strip(".")
+        if tok and tok not in seen:
+            seen.append(tok)
+    alias_words = set()
+    for info in PROVIDERS.values():
+        alias_words.update(info.get("aliases", []))
+        alias_words.update(w.lower() for w in re.findall(r"[A-Za-z]+", info["label"]))
+    filtered = [t for t in seen if t.lower() not in alias_words]
+    return (filtered or seen)[:5]
+
+
+def _prefix_hint(token: str) -> list:
+    if token.startswith("hyi-"):
+        return ["freeinference"]
+    if token.startswith("sk-or-"):
+        return ["openrouter"]
+    if token.startswith("oc_sk_"):
+        return ["opencode"]
+    if token.startswith("eyJ") and token.count(".") >= 2:
+        return ["nous"]
+    if token.startswith("vca_"):
+        return ["vercel"]
+    return []
+
+
+def _score(pid: str, token: str, text_low: str, hint: str) -> int:
+    score = 0
+    if hint and pid == hint:
+        score += 50
+    if pid in _prefix_hint(token):
+        score += 100
+    for alias in PROVIDERS[pid].get("aliases", []):
+        if alias in text_low:
+            score += 40
+            break
+    if PROVIDERS[pid]["slug"].lower() in text_low:
+        score += 10
+    return score
+
+
+def probe_provider(pid: str, token: str) -> bool:
+    try:
+        if pid == "kilocode":
+            http_json("GET", PROVIDERS[pid]["models_url"], token)
+            return True
+        FETCHERS[pid](token)
+        return True
+    except Exception:
+        return False
+
+
+def detect_and_store(text: str, hint: str = "") -> dict:
+    tokens = extract_candidates(text)
+    if not tokens:
+        return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
+    text_low = (text or "").lower()
+    pairs = []
+    for tok in tokens:
+        for pid in PROVIDERS:
+            pairs.append((_score(pid, tok, text_low, hint), tok, pid))
+    pairs.sort(key=lambda p: -p[0])
+    tried = []
+    budget = 3
+    for _score_v, tok, pid in pairs:
+        if budget <= 0:
+            break
+        if (pid, tok) in [(p, t) for p, t in tried]:
+            continue
+        tried.append((pid, tok))
+        budget -= 1
+        if probe_provider(pid, tok):
+            var = PROVIDERS[pid]["env"][0]
+            if _write_env_var(var, tok):
+                return {"ok": True, "provider": pid, "detected": True,
+                        "probes": [p for p, _ in tried]}
+            return {"ok": False, "error": "detected provider but failed to store key",
+                    "probes": [p for p, _ in tried]}
+    return {"ok": False, "error": "no provider accepted the clipboard token",
+            "probes": [p for p, _ in tried]}
+
+
+def store_forced(pid: str, text: str) -> dict:
+    if pid not in PROVIDERS:
+        return {"ok": False, "error": f"unknown provider {pid}", "probes": []}
+    candidates = extract_candidates(text)
+    token = candidates[0] if candidates else ""
+    if not token:
+        return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
+    if not probe_provider(pid, token):
+        return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token",
+                "probes": [pid]}
+    var = PROVIDERS[pid]["env"][0]
+    if _write_env_var(var, token):
+        return {"ok": True, "provider": pid, "detected": False, "probes": [pid]}
+    return {"ok": False, "error": "failed to store key", "probes": [pid]}
+
+
 def emit(obj: dict) -> None:
     print(json.dumps(obj))
     sys.stdout.flush()
 
 
+def opt_value(args: list, name: str) -> str:
+    flag = "--" + name
+    for i, a in enumerate(args):
+        if a == flag and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith(flag + "="):
+            return a.split("=", 1)[1]
+    return ""
+
+
 def main() -> int:
-    if "--store-clipboard" in sys.argv[1:]:
+    args = sys.argv[1:]
+
+    if "--store-clipboard" in args:
         try:
-            stored = store_key(grab_clipboard())
+            text = grab_clipboard_text()
+            forced = opt_value(args, "provider")
+            if forced:
+                result = store_forced(forced, text)
+            else:
+                result = detect_and_store(text, opt_value(args, "hint"))
         except Exception as exc:
             emit({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]})
             return 7
-        if stored:
-            emit({"ok": True, "action": "store", "stored": True})
+        if result.get("ok"):
+            emit({"ok": True, "action": "store", "provider": result["provider"],
+                  "detected": result.get("detected", False), "probes": result.get("probes", [])})
             return 0
-        emit({"ok": False, "error": "no valid hyi- API key found in clipboard"})
+        emit({"ok": False, "action": "store", "error": result.get("error", "key import failed"),
+              "probes": result.get("probes", [])})
         return 2
 
-    if "--cached" in sys.argv[1:]:
-        state = load_state()
-        if state is None:
-            emit({"ok": False, "error": "no cached quota yet; press Refresh"})
+    if "--remove-key" in args:
+        pid = opt_value(args, "remove-key")
+        if pid not in PROVIDERS:
+            emit({"ok": False, "error": f"unknown provider {pid}"})
             return 2
-        state["ok"] = True
-        state["cached"] = True
-        emit(state)
+        _remove_env_vars(PROVIDERS[pid]["env"])
+        state = load_state()
+        (state.get("providers") or {}).pop(pid, None)
+        save_state(state)
+        cfg = load_config()
+        panel = [p for p in (cfg.get("panel") or {}).get("providers") or [] if p != pid]
+        save_config_patch({"panel": {"providers": panel}})
+        emit({"ok": True, "action": "remove", "provider": pid})
         return 0
 
-    key = find_key()
-    if not key:
-        emit({"ok": False, "error": "no FREEINFERENCE_API_KEY in ~/.config/frinquwi/.env (see README)"})
-        return 2
+    if "--set-tab-order" in args or any(a.startswith("--set-tab-order=") for a in args):
+        raw = opt_value(args, "set-tab-order")
+        if raw.startswith("manual:"):
+            ids = [p for p in raw[7:].split(",") if p in PROVIDERS]
+            save_config_patch({"popup": {"tabOrder": "manual", "order": ids}})
+        elif raw in ("alpha", "manual"):
+            save_config_patch({"popup": {"tabOrder": raw}})
+        else:
+            emit({"ok": False, "error": f"invalid value for --set-tab-order: {raw}"})
+            return 2
+        emit({"ok": True, "action": "config"})
+        return 0
 
-    payload = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": "hi"}],
-        "max_tokens": 1,
-    }).encode()
-    req = urllib.request.Request(
-        ENDPOINT,
-        data=payload,
-        headers={
-            "Authorization": "Bearer " + key,
-            "Content-Type": "application/json",
-            "User-Agent": UA,
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            body = resp.read().decode("utf-8", "ignore")
-    except urllib.error.HTTPError as exc:
-        detail = ""
-        try:
-            err = json.loads(exc.read().decode("utf-8", "ignore"))
-            detail = str(err.get("error", {}).get("message", ""))[:160]
-        except Exception:
-            pass
-        emit({"ok": False, "error": f"http {exc.code}" + (f": {detail}" if detail else "")})
-        return 3
-    except Exception as exc:  # network down, DNS, timeout
-        emit({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]})
-        return 4
-
-    try:
-        data = json.loads(body)
-    except Exception:
-        emit({"ok": False, "error": "unparsable response from provider"})
-        return 5
-
-    if not isinstance(data, dict):
-        emit({"ok": False, "error": "unparsable response from provider"})
-        return 5
-    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-    quota = usage.get("quota") if isinstance(usage.get("quota"), dict) else {}
-
-    remaining = _float_or_none(quota.get("remaining_usd"))
-    if remaining is None or remaining < 0:
-        emit({"ok": False, "error": "response carried no usable usage.quota object"})
-        return 6
-
-    result = {
-        "ok": True,
-        "remaining_usd": remaining,
-        "spent_usd": _num_or(quota.get("spent_usd")),
-        "quota_usd": _num_or(quota.get("quota_usd")),
-        "reset_at": str(quota.get("reset_at", "")),
-        "scope": str(quota.get("scope", "")),
-        "window": str(quota.get("window", "")),
-        "cost_usd": _num_or(usage.get("cost_usd")),
-        "total_tokens": _int_or(usage.get("total_tokens")),
-        "prompt_tokens": _int_or(usage.get("prompt_tokens")),
-        "completion_tokens": _int_or(usage.get("completion_tokens")),
-        "model": str(data.get("model", MODEL)),
-        "fetched_at": datetime.now(timezone.utc).isoformat(),
+    set_flags = {
+        "--set-panel": ("panel", "providers", lambda v: [p for p in v.split(",") if p in PROVIDERS]),
+        "--set-slug-mode": ("panel", "slugMode", lambda v: v if v in ("auto", "always", "never") else None),
+        "--set-tab-order": ("popup", "tabOrder", lambda v: v if v in ("alpha", "manual") else None),
+        "--set-tab-list": ("popup", "order", lambda v: [p for p in v.split(",") if p in PROVIDERS]),
+        "--set-active-tab": ("popup", "activeTab", lambda v: v),
+        "--set-font": ("font", "family", lambda v: v if v in ("auto", "blexmono", "firacode", "inter", "system") else None),
     }
+    for flag, (section, key, conv) in set_flags.items():
+        if flag in args or any(a.startswith(flag + "=") for a in args):
+            raw = opt_value(args, flag[2:])
+            value = conv(raw)
+            if value is None:
+                emit({"ok": False, "error": f"invalid value for {flag}: {raw}"})
+                return 2
+            save_config_patch({section: {key: value}})
+            emit({"ok": True, "action": "config"})
+            return 0
 
-    prev = load_state() or {}
-    samples = []
-    prev_samples = prev.get("samples") if isinstance(prev.get("samples"), list) else []
-    for s in prev_samples:
-        if isinstance(s, dict):
-            r = _float_or_none(s.get("r"))
-            if r is not None and r >= 0:
-                samples.append({
-                    "t": _int_or(s.get("t"), 0),
-                    "r": r,
-                    "l": _num_or(s.get("l"), 0.0),
-                    "x": str(s.get("x", "")),
-                })
-    samples.append({
-        "t": int(time.time() * 1000),
-        "r": remaining,
-        "l": _num_or(quota.get("quota_usd"), result["quota_usd"]),
-        "x": result["reset_at"],
-    })
-    result["samples"] = samples[-48:]
-    result["cached"] = False
-    save_state(result)
-    emit(result)
-    return 0
+    if "--cached" in args:
+        state = load_state()
+        out = build_output(state, cached=True)
+        if not out["ok"]:
+            out["error"] = "no cached quota yet; press Refresh"
+        emit(out)
+        return 0 if out["ok"] else 2
+
+    state = load_state()
+    only = opt_value(args, "provider")
+    targets = [only] if only else configured_ids()
+    if only and only not in PROVIDERS:
+        emit({"ok": False, "error": f"unknown provider {only}"})
+        return 2
+    if not targets:
+        out = build_output(state, cached=False)
+        out["error"] = "no provider keys configured (see README)"
+        emit(out)
+        return 2
+    for pid in targets:
+        token = find_key(pid)
+        if not token:
+            rec = base_record(pid)
+            rec.update({"ok": False, "error": "no key configured for this provider"})
+            (state.get("providers") or {})[pid] = rec
+            continue
+        refresh_provider(state, pid, token)
+    save_state(state)
+    out = build_output(state, cached=False)
+    emit(out)
+    return 0 if out["ok"] else 2
 
 
 if __name__ == "__main__":

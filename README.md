@@ -15,7 +15,7 @@ FreeInference includes a `usage.quota` object in every `/v1/chat/completions` re
 No key ships with this repo, so you'll need to bring your own before the widget can talk to FreeInference.
 
 1. Register at https://freeinference.org and open the dashboard's API Keys page. Create a key and you'll get a value starting with `hyi-`.
-2. The easy way is to copy that key, open the popup and click the key button in the bottom-right corner. The helper grabs the clipboard (`wl-paste` on Wayland, `xclip` on X11 if you have it installed), checks the value looks like a key, stores it at `~/.config/frinquwi/.env` with mode 0600 and then refreshes the quota for you.
+2. The easy way is to copy the key, open the popup and click the key button in the bottom-right corner. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, checks it against that provider with a read-only probe, stores it under that provider's variable in `~/.config/frinquwi/.env` (mode 0600) and refreshes. It stores nothing unless a probe succeeds.
 3. If you'd rather do it by hand, create the file yourself:
 
    ```sh
@@ -38,22 +38,27 @@ On security, the honest summary is short. The key is read at runtime only, it's 
 
 ## Refresh policy
 
-Manual only. No timers poll the provider, and opening the popup doesn't refresh anything by itself. The Refresh button in the popup is the trigger, although the key button also refreshes once after a successful import. Until you press something, the panel number comes from the last cached value we persisted in the plasmoid config.
+Manual only. No timers poll the provider, and opening the popup doesn't refresh anything by itself. The Refresh button in the popup is the trigger, although the key button also refreshes once after a successful import. Until you press something, the panel shows the last cached values from the shared state file.
 
-Compact width is TextMetrics-fixed on the widest probed amount, which is the max of the probed `quota_usd` limit and `remaining_usd`. Before the first probe it mirrors the placeholder label width, and we add 1x theme spacing total on top. No quota figure is baked into the widget, so a provider-side limit change can't clip the number.
+Compact width is TextMetrics-fixed per provider on the widest probed amount for that provider. Before the first probe it mirrors the placeholder label width, and we add 1x theme spacing total on top. No quota figure is baked into the widget, so a provider-side limit change can't clip the number.
 
 ## Popup contents
 
-- Big remaining amount in dollars, with percent left colored by state
-- Quota bar (red under 20% left, amber under 50%, green otherwise)
-- Daily limit, spent today, remaining, scope/window, reset time in your local timezone, a live reset countdown, and the probe ping cost/tokens
-- Sample bars showing remaining at each refresh you've done (last 48)
-- Key button in the bottom-right corner for clipboard import
+- Tabs with the full provider name on the first line and a quota summary on the second line, alphabetical by default or in your manual order
+- Big remaining amount with percent left pinned to the right edge and colored by state
+- Quota bar (red under 20% left, amber under 50%, green otherwise), plus window rows for providers that report several windows
+- Limit, spent, remaining, scope/window, reset time in your local timezone, a live reset countdown, and probe cost/tokens where the provider reports them
+- Sample bars showing remaining at each refresh you've done (last 48 per provider)
+- Key button in the bottom-right corner for clipboard import, and a gear button beside it that opens Settings
 - Errors inline, with the stale value left visible when a fetch fails
+
+## Configuration
+
+Presentation settings live in `~/.config/frinquwi/config.json`, separate from your keys in `.env`. The Settings tab in the popup edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
 
 ## Ports (experimental)
 
-One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/frinquwi/` by `install.sh`, and the last quota plus samples live in `~/.local/state/frinquwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
+One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/frinquwi/` by `install.sh`, and per-provider quota records plus samples live in `~/.local/state/frinquwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
 
 - KDE Plasma is the canonical plasmoid in this repo.
 - Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c frinquwi`, or instantiate `QuotaWidget.qml` inside your own bar layout if Quickshell already runs as your shell.
@@ -99,6 +104,6 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 ## License
 
-AGPL-3.0-or-later. See `LICENSE` for the full text.
+AGPL-3.0-or-later, with the full text in `LICENSE`.
 
-Status: v0.1.29, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.30, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

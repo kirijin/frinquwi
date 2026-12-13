@@ -7,7 +7,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 PlasmoidItem {
     id: root
 
-    // ---- quota state (mirrored into representations) ----
+    // ---- legacy primary mirror (instant paint from KConfig cache) ----
     property real remaining: -1
     property real spent: -1
     property real limit: -1
@@ -22,9 +22,98 @@ PlasmoidItem {
     property var samples: []
     property string pendingSource: ""
 
+    // ---- multi-provider state from the shared core helper ----
+    property var providers: ({})
+    property var configured: []
+    property var config: ({})
+    property var fonts: ({})
+
+    readonly property var registrySlugs: ({
+        "freeinference": "FI", "openrouter": "OR", "opencode": "OC",
+        "nous": "NP", "deepseek": "DS", "vercel": "VC",
+        "cerebras": "CE", "groq": "GQ", "kilocode": "KC"
+    })
+
+    readonly property var panelProviderIds: {
+        var list = (config.panel && config.panel.providers && config.panel.providers.length)
+            ? config.panel.providers : ["freeinference"];
+        if (configured.length === 0) {
+            return list;
+        }
+        var filtered = list.filter(function (id) { return configured.indexOf(id) >= 0; });
+        return filtered.length ? filtered : configured.slice(0, 1);
+    }
+    readonly property string primaryId: panelProviderIds.length ? panelProviderIds[0]
+        : (configured.length ? configured[0] : "freeinference")
+    readonly property var primaryRecord: providers[primaryId] || null
     readonly property real fraction: (limit > 0 && remaining >= 0) ? Math.min(1, Math.max(0, remaining / limit)) : -1
     readonly property string accentColor: fraction < 0 ? "#808080" : (fraction < 0.20 ? "#d64541" : (fraction < 0.50 ? "#d99a26" : "#3da35d"))
-    readonly property real widestAmount: Math.max(limit > 0 ? limit : 0, remaining > 0 ? remaining : 0)
+
+    readonly property string numericFont: {
+        var p = (config.font && config.font.family) || "auto";
+        if (p === "blexmono") return "BlexMono Nerd Font Mono";
+        if (p === "firacode") return "Fira Code";
+        if (p === "inter") return "Inter";
+        if (p === "system") return "monospace";
+        return "BlexMono Nerd Font Mono,Fira Code,IBM Plex Mono,monospace";
+    }
+
+    function compactNum(v) {
+        if (!isFinite(Number(v)) || Number(v) < 0) return "--";
+        var n = Number(v);
+        if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+        if (n >= 10000) return (n / 1000).toFixed(1) + "K";
+        return String(Math.round(n));
+    }
+
+    function amountText(rec) {
+        if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "requests") {
+            return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
+                ? compactNum(rec.primary_remaining) + " req" : "$--";
+        }
+        if (rec.unit === "tokens") {
+            return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
+                ? compactNum(rec.primary_remaining) + " tok" : "$--";
+        }
+        return isFinite(Number(rec.remaining_usd)) && Number(rec.remaining_usd) >= 0
+            ? "$" + Number(rec.remaining_usd).toFixed(2) : "$--";
+    }
+
+    function widestText(rec) {
+        if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "requests") {
+            var wr = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
+            return wr > 0 ? compactNum(wr) + " req" : "$--";
+        }
+        if (rec.unit === "tokens") {
+            var wt = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
+            return wt > 0 ? compactNum(wt) + " tok" : "$--";
+        }
+        var wu = Math.max(Number(rec.limit_usd) || 0, Number(rec.remaining_usd) || 0);
+        return wu > 0 ? "$" + wu.toFixed(2) : "$--";
+    }
+
+    function buildPanelTokens() {
+        var ids = panelProviderIds;
+        var mode = (config.panel && config.panel.slugMode) || "auto";
+        var showSlug = mode === "always" || (mode === "auto" && ids.length > 1);
+        return ids.map(function (id) {
+            var rec = providers[id] || null;
+            if (!rec && id === primaryId && remaining >= 0) {
+                rec = { "ok": true, "unit": "usd", "remaining_usd": remaining, "limit_usd": limit };
+            }
+            return {
+                "id": id,
+                "slugText": showSlug ? (registrySlugs[id] || id) + " " : "",
+                "amountText": amountText(rec),
+                "widestText": widestText(rec),
+                "dim": !(rec && rec.ok !== false)
+            };
+        });
+    }
+
+    readonly property var panelTokens: buildPanelTokens()
 
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground
     toolTipMainText: remaining >= 0 ? "$" + remaining.toFixed(2) + " " + i18n("remaining today") : i18n("FreeInference quota")
@@ -33,35 +122,39 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
 
     compactRepresentation: CompactRepresentation {
-        remaining: root.remaining
-        widestAmount: root.widestAmount
+        tokens: root.panelTokens
+        numericFont: root.numericFont
         onToggled: root.expanded = !root.expanded
     }
 
     fullRepresentation: FullRepresentation {
-        remaining: root.remaining
-        spent: root.spent
-        limit: root.limit
-        fraction: root.fraction
-        resetAt: root.resetAt
-        scope: root.scope
-        window: root.window
-        lastCost: root.lastCost
-        lastTokens: root.lastTokens
-        fetchedAt: root.fetchedAt
+        providers: root.providers
+        configured: root.configured
+        config: root.config
+        fonts: root.fonts
+        numericFont: root.numericFont
         loading: root.loading
         errorText: root.errorText
-        samples: root.samples
-        accentColor: root.accentColor
         onRefreshRequested: root.refresh()
-        onKeyRequested: root.storeKey()
+        onStoreRequested: function (hint) { root.storeKey(hint); }
+        onStoreForRequested: function (pid) { root.storeKeyFor(pid); }
+        onRemoveRequested: function (pid) { root.removeKey(pid); }
+        onPanelChanged: function (ids) { root.startHelper(root.helperCommand("--set-panel " + ids.join(","))); }
+        onSlugModeChanged: function (m) { root.startHelper(root.helperCommand("--set-slug-mode " + m)); }
+        onTabOrderChanged: function (v) { root.startHelper(root.helperCommand("--set-tab-order " + v)); }
+        onFontChanged: function (p) { root.startHelper(root.helperCommand("--set-font " + p)); }
+        onActiveTabChanged: function (id) { root.startHelper(root.helperCommand("--set-active-tab " + id)); }
     }
 
     // Manual refresh only: Refresh button (and key import, which
     // refreshes after storing) are the only triggers. Opening the
-    // popup never spends quota.
+    // popup never spends quota. Startup load is --cached (local).
 
-    Component.onCompleted: loadCache()
+    Component.onCompleted: {
+        loadCache();
+        loading = true;
+        startHelper(helperCommand("--cached"));
+    }
 
     function loadCache() {
         if (Plasmoid.configuration.lastRemaining >= 0) {
@@ -120,6 +213,14 @@ PlasmoidItem {
         loadTimer.restart();
     }
 
+    function loadCached() {
+        if (loading) {
+            return;
+        }
+        loading = true;
+        startHelper(helperCommand("--cached"));
+    }
+
     function refresh() {
         if (loading) {
             return;
@@ -129,50 +230,87 @@ PlasmoidItem {
         startHelper(helperCommand(""));
     }
 
-    function storeKey() {
+    function storeKey(hint) {
         if (loading) {
             return;
         }
         loading = true;
         errorText = "";
-        startHelper(helperCommand("--store-clipboard"));
+        var args = "--store-clipboard";
+        if (hint && hint !== "settings") {
+            args += " --hint " + hint;
+        }
+        startHelper(helperCommand(args));
+    }
+
+    function storeKeyFor(pid) {
+        if (loading) {
+            return;
+        }
+        loading = true;
+        errorText = "";
+        startHelper(helperCommand("--store-clipboard --provider " + pid));
+    }
+
+    function removeKey(pid) {
+        if (loading) {
+            return;
+        }
+        loading = true;
+        errorText = "";
+        startHelper(helperCommand("--remove-key " + pid));
+    }
+
+    function applyState(data) {
+        if (data.config) {
+            config = data.config;
+        }
+        if (data.configured) {
+            configured = data.configured;
+        }
+        if (data.fonts) {
+            fonts = data.fonts;
+        }
+        if (data.providers) {
+            providers = data.providers;
+        }
+        var rec = data.primary && data.providers ? data.providers[data.primary] : null;
+        if (rec && rec.ok !== false) {
+            remaining = isFinite(Number(rec.remaining_usd)) ? Number(rec.remaining_usd) : -1;
+            spent = isFinite(Number(rec.spent_usd)) ? Number(rec.spent_usd) : -1;
+            limit = isFinite(Number(rec.limit_usd)) ? Number(rec.limit_usd) : -1;
+            resetAt = String(rec.reset_at || "");
+            scope = String(rec.scope || "");
+            window = String(rec.window || "");
+            fetchedAt = String(rec.fetched_at || "");
+            var ex = rec.extras || {};
+            lastCost = isFinite(Number(ex.cost_usd)) ? Number(ex.cost_usd) : -1;
+            lastTokens = isFinite(Number(ex.total_tokens)) ? (Number(ex.total_tokens) | 0) : -1;
+            if (rec.samples && rec.samples.length) {
+                samples = rec.samples;
+            }
+            saveCache();
+        }
+        if (!data.ok && !data.providers) {
+            errorText = data.error ? String(data.error) : i18n("Quota fetch failed");
+        }
     }
 
     function applyData(data) {
-        if (data && data.action === "store") {
+        if (data && (data.action === "store" || data.action === "remove" || data.action === "config")) {
             if (data.ok) {
                 errorText = "";
-                refresh();
+                loadCached();
             } else {
                 errorText = data.error ? String(data.error) : i18n("Key import failed");
             }
             return;
         }
-        if (!data || !data.ok) {
-            errorText = (data && data.error) ? String(data.error) : i18n("Quota fetch failed");
-            return;
-        }
-        var newRemaining = Number(data.remaining_usd);
-        var newSpent = Number(data.spent_usd);
-        var newLimit = Number(data.quota_usd);
-        if (!isFinite(newRemaining) || !isFinite(newSpent) || !isFinite(newLimit)
-                || newRemaining < 0 || newSpent < 0 || newLimit <= 0) {
+        if (!data) {
             errorText = i18n("Quota fetch failed");
             return;
         }
-        remaining = newRemaining;
-        spent = newSpent;
-        limit = newLimit;
-        resetAt = String(data.reset_at || "");
-        scope = String(data.scope || "");
-        window = String(data.window || "");
-        lastCost = isFinite(Number(data.cost_usd)) ? Number(data.cost_usd) : -1;
-        lastTokens = isFinite(Number(data.total_tokens)) ? (Number(data.total_tokens) | 0) : -1;
-        fetchedAt = String(data.fetched_at || "");
-        errorText = "";
-        // concat, not push: reassignment notifies bindings (mutation trap).
-        samples = samples.concat([{ "t": Date.now(), "r": remaining, "l": limit, "x": resetAt }]).slice(-48);
-        saveCache();
+        applyState(data);
     }
 
     Timer {
