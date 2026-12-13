@@ -64,7 +64,7 @@ PROVIDERS = {
         "env": ["OPENCODE_CONSOLE_API_KEY", "OPENCODE_API_KEY"],
         "kind": "get",
         "url": "https://opencode.ai/console/api/v2/budgets/members",
-        "key_hint": "Open the OpenCode Console and create a personal API key (oc_sk_) with the Read-only preset. The Zen inference key won't work here.",
+        "key_hint": "Open the OpenCode Console and create a personal API key (oc_sk_) with the budgets:read and usage:read permissions enabled. The Zen inference key won't work here.",
         "key_url": "https://opencode.ai/console",
         "aliases": ["opencode", "oc_sk", "console"],
     },
@@ -917,6 +917,7 @@ def detect_and_store(text: str, hint: str = "") -> dict:
     pairs.sort(key=lambda p: -p[0])
     tried = []
     budget = 3
+    last_error = ""
     for _score_v, tok, pid in pairs:
         if budget <= 0:
             break
@@ -926,7 +927,8 @@ def detect_and_store(text: str, hint: str = "") -> dict:
         budget -= 1
         try:
             rec = fetch_record(pid, tok)
-        except Exception:
+        except Exception as exc:
+            last_error = str(exc)[:160]
             continue
         if store_token(pid, tok):
             state = load_state()
@@ -936,7 +938,7 @@ def detect_and_store(text: str, hint: str = "") -> dict:
                     "probes": [p for p, _ in tried], "state": state}
             return {"ok": False, "error": "detected provider but failed to store key",
                     "probes": [p for p, _ in tried]}
-    return {"ok": False, "error": "no provider accepted the clipboard token",
+    return {"ok": False, "error": "no provider accepted the clipboard token" + (f" ({last_error})" if last_error else ""),
             "probes": [p for p, _ in tried]}
 
 
@@ -949,8 +951,8 @@ def store_forced(pid: str, text: str) -> dict:
         return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
     try:
         rec = fetch_record(pid, token)
-    except Exception:
-        return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token",
+    except Exception as exc:
+        return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token: {exc}"[:220],
                 "probes": [pid]}
     if store_token(pid, token):
         state = load_state()
