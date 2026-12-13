@@ -1,0 +1,182 @@
+import QtQuick
+import qs.Commons
+import qs.Ui
+
+// Omarchy shell bar widget for quwi. Thin host following the first-party
+// pattern: the button lives here, all data and the detail panel live in
+// Panel.qml (loaded once, shared identity for the bar's popout coordinator).
+BarWidget {
+  id: root
+  moduleName: "kirijin.quwi"
+
+  readonly property var panelItem: panelLoader.item
+
+  readonly property var panelTokens: panelItem ? panelItem.panelTokens : []
+  readonly property var alarm: panelItem ? panelItem.alarm : []
+  readonly property string barText: panelTokens.map(function (t) {
+    return ((t.slugText || "") !== "" ? t.slugText + " " : "") + (t.amountText || "");
+  }).join(" · ")
+
+  // The plugin clone carries the shared core at its root-relative path.
+  // The panel uses this only when the installed core cannot start.
+  // Empty = no fallback.
+  readonly property string bundledHelper: urlToPath(Qt.resolvedUrl("../../contents/code/fetch_quota.py"))
+
+  function urlToPath(u) {
+    var s = String(u)
+    if (s.indexOf("file://") !== 0) return ""
+    try { return s.substring(7).split("/").map(decodeURIComponent).join("/") }
+    catch (e) { return "" }
+  }
+
+  function injectPanel() {
+    var target = panelLoader.item
+    if (!target) return
+    if ("bar" in target) target.bar = root.bar
+    if ("settings" in target) target.settings = root.settings
+    if ("anchorItem" in target) target.anchorItem = button
+    if ("hostWidget" in target) target.hostWidget = root
+    if ("bundledHelper" in target) target.bundledHelper = root.bundledHelper
+  }
+
+  function refresh() {
+    if (panelItem && panelItem.refresh) panelItem.refresh(false)
+  }
+
+  function refreshForce() {
+    if (panelItem && panelItem.refresh) panelItem.refresh(true)
+  }
+
+  function togglePanel() {
+    if (panelItem && panelItem.toggle) panelItem.toggle()
+  }
+
+  // Shape contract for shell summon/hide/toggle routing: Bar.findPanelWidget
+  // requires open/close/opened on the bar-widget root.
+  readonly property bool opened: panelItem ? panelItem.opened === true : false
+
+  function open() {
+    if (panelItem && panelItem.open) panelItem.open()
+  }
+
+  function close() {
+    if (panelItem && panelItem.close) panelItem.close()
+  }
+
+  readonly property bool popoutSwitchClosing: panelItem ? panelItem.popoutSwitchClosing === true : false
+
+  function closeForPopoutSwitch() {
+    if (panelItem) panelItem.closeForPopoutSwitch()
+  }
+
+  // Open-panel mark extent, centered with the same rounded width the bar
+  // uses for the mark (same hint pattern as the first-party widgets).
+  readonly property real markExtent: Math.round(contentRow.implicitWidth)
+  readonly property real openPanelIndicatorWidth: markExtent
+
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  onBarChanged: injectPanel()
+  onSettingsChanged: injectPanel()
+
+  Loader {
+    id: panelLoader
+    active: true
+    source: Qt.resolvedUrl("Panel.qml")
+    visible: false
+    onLoaded: {
+      root.injectPanel()
+      Qt.callLater(root.injectPanel)
+    }
+  }
+
+  WidgetButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    text: root.barText
+    labelVisible: false
+    fixedWidth: root.vertical ? -1 : contentRow.implicitWidth + button.scaledHorizontalMargin * 2
+    foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
+    tooltipText: root.alarm.length
+      ? ("Low: " + root.alarm.map(function (a) { return a.label; }).join(", "))
+      : ""
+    Accessible.name: "Quwi quota"
+
+    onPressed: function (b) {
+      if (b === Qt.MiddleButton) root.refreshForce()
+      else if (b === Qt.RightButton) {
+        if (root.panelItem && root.panelItem.toggleSettings) root.panelItem.toggleSettings()
+        else root.togglePanel()
+      } else root.togglePanel()
+    }
+
+    Row {
+      id: contentRow
+      x: Math.round((parent.width - root.markExtent) / 2)
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 8
+
+      Repeater {
+        model: root.panelTokens
+
+        Row {
+          spacing: 4
+
+          Text {
+            visible: (modelData.slugText || "") !== ""
+            text: modelData.slugText || ""
+            textFormat: Text.PlainText
+            color: button.foreground
+            opacity: 0.6
+            font.family: button.fontFamily
+            font.pixelSize: button.fontSize
+            font.bold: true
+            anchors.verticalCenter: parent.verticalCenter
+          }
+
+          Text {
+            text: modelData.amountText || "$--"
+            textFormat: Text.PlainText
+            color: button.foreground
+            opacity: modelData.dim ? 0.55 : 1.0
+            font.family: root.panelItem ? root.panelItem.numericFont : "monospace"
+            font.pixelSize: button.fontSize
+            font.bold: true
+            anchors.verticalCenter: parent.verticalCenter
+          }
+        }
+      }
+
+      Text {
+        visible: root.panelTokens.length === 0
+        text: "Quwi"
+        textFormat: Text.PlainText
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        font.bold: true
+        anchors.verticalCenter: parent.verticalCenter
+      }
+
+      // Alarm dot: a configured provider off the panel is low or errored.
+      // The dot gets its own mark (never a recolor of the numbers), and
+      // hovering the widget names the offender via tooltipText above.
+      Item {
+        visible: root.alarm.length > 0
+        width: dot.width
+        height: width
+
+        Rectangle {
+          id: dot
+          anchors.centerIn: parent
+          width: Math.max(3, Math.round(button.fontSize * 0.32))
+          height: width
+          radius: width / 2
+          color: root.bar ? root.bar.urgent : Commons.Color.urgent
+        }
+      }
+    }
+  }
+}

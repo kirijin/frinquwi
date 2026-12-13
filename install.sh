@@ -25,7 +25,7 @@ APPLY_WAYBAR=0
 
 usage() {
     cat <<EOF
-Usage: ./install.sh [--dry-run] [--only kde,quickshell,waybar] [--apply-waybar]
+Usage: ./install.sh [--dry-run] [--only kde,quickshell,waybar,omarchy] [--apply-waybar]
 
   --dry-run       probe and print planned actions, write nothing
   --only LIST     install only these targets (comma-separated)
@@ -95,7 +95,7 @@ if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
 fi
 
 # --- probe -------------------------------------------------------------
-DET_KDE=0; DET_GNOME=0; DET_QS=0; DET_WAYBAR=0; DET_NOCTALIA=0
+DET_KDE=0; DET_GNOME=0; DET_QS=0; DET_WAYBAR=0; DET_NOCTALIA=0; DET_OMARCHY=0
 case "${XDG_CURRENT_DESKTOP:-}" in
     *KDE*) DET_KDE=1 ;;
     *GNOME*) DET_GNOME=1 ;;
@@ -108,6 +108,7 @@ has quickshell && DET_QS=1
 has qs && DET_QS=1
 is_running noctalia && DET_NOCTALIA=1
 has noctalia && DET_NOCTALIA=1
+{ has omarchy || [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy" ]; } && DET_OMARCHY=1
 is_running waybar && DET_WAYBAR=1
 has waybar && DET_WAYBAR=1
 [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && DET_WAYBAR=1
@@ -122,7 +123,8 @@ say "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-<unset>}"
 [ "$DET_QS" = 1 ] && say "detected: Quickshell"
 [ "$DET_WAYBAR" = 1 ] && say "detected: Waybar target (Hyprland/Niri/wlroots bar)"
 [ "$DET_NOCTALIA" = 1 ] && say "detected: Noctalia"
-if [ "$DET_KDE" = 0 ] && [ "$DET_GNOME" = 0 ] && [ "$DET_QS" = 0 ] && [ "$DET_WAYBAR" = 0 ] && [ "$DET_NOCTALIA" = 0 ] && [ -z "$ONLY" ]; then
+[ "$DET_OMARCHY" = 1 ] && say "detected: Omarchy"
+if [ "$DET_KDE" = 0 ] && [ "$DET_GNOME" = 0 ] && [ "$DET_QS" = 0 ] && [ "$DET_WAYBAR" = 0 ] && [ "$DET_NOCTALIA" = 0 ] && [ "$DET_OMARCHY" = 0 ] && [ -z "$ONLY" ]; then
     say "no supported shell detected; core only (use --only <target> to force)"
 fi
 
@@ -250,6 +252,26 @@ install_waybar() {
     fi
 }
 
+# --- Omarchy (shell plugin; the plugin system clones the repo itself) ---
+install_omarchy() {
+    if has omarchy; then
+        if [ "$DRY_RUN" = 1 ]; then
+            say "dry-run: omarchy plugin validate $SCRIPT_DIR && omarchy plugin add https://github.com/kirijin/quwi.git --enable"
+            return 0
+        fi
+        omarchy plugin validate "$SCRIPT_DIR" || say "warning: manifest validation failed; continuing"
+        if omarchy plugin add https://github.com/kirijin/quwi.git --enable; then
+            say "Omarchy plugin kirijin.quwi installed; add Quwi Quota to a bar section if not placed"
+        else
+            say "plugin add failed (it usually needs an interactive confirm); run manually:"
+            say "  omarchy plugin add https://github.com/kirijin/quwi.git --enable"
+        fi
+    else
+        say "Omarchy CLI not found; install the plugin manually:"
+        say "  omarchy plugin add https://github.com/kirijin/quwi.git --enable"
+    fi
+}
+
 # --- main ----------------------------------------------------------------
 install_core
 
@@ -271,6 +293,10 @@ fi
 
 if want "$DET_NOCTALIA" noctalia; then
     install_noctalia
+fi
+
+if want "$DET_OMARCHY" omarchy; then
+    install_omarchy
 fi
 
 say "done. Import your key via the popup key button or ~/.config/quwi/.env"

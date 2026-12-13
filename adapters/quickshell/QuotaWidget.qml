@@ -30,6 +30,94 @@ Item {
     property bool loading: false
     property string errorText: ""
     property var alarm: []
+
+    // ---- theme following (Omarchy colors.toml, else pywal, else defaults) ----
+    readonly property string homeDir: Quickshell.env("HOME") || ""
+    property color colBg: "#24242e"
+    property color colText: "white"
+    property color colDim: "#b8b8c8"
+    property color colTrack: "#444454"
+    property color colRed: "#d64541"
+    property color colAmber: "#d99a26"
+    property color colGreen: "#3da35d"
+    property color colAccent: "#8ab4f8"
+
+    function mixHex(a, b, t) {
+        function chan(c, i) { return parseInt(String(c).substr(i, 2), 16); }
+        function hx(v) { var s = Math.round(v).toString(16); return s.length < 2 ? "0" + s : s; }
+        return "#" + hx(chan(a, 1) + (chan(b, 1) - chan(a, 1)) * t)
+            + hx(chan(a, 3) + (chan(b, 3) - chan(a, 3)) * t)
+            + hx(chan(a, 5) + (chan(b, 5) - chan(a, 5)) * t);
+    }
+
+    function themeVal(map, key) {
+        var v = map[key];
+        return (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toLowerCase() : "";
+    }
+
+    function applyThemeMap(m) {
+        var bg = themeVal(m, "background");
+        var fg = themeVal(m, "foreground");
+        var red = themeVal(m, "red") || themeVal(m, "color1");
+        var green = themeVal(m, "green") || themeVal(m, "color2");
+        var yellow = themeVal(m, "yellow") || themeVal(m, "color3");
+        var orange = themeVal(m, "orange") || yellow || red;
+        var accent = themeVal(m, "accent");
+        var any = false;
+        if (bg) { colBg = bg; any = true; }
+        if (fg) { colText = fg; any = true; }
+        if (bg && fg) {
+            colDim = mixHex(fg, bg, 0.5);
+            colTrack = mixHex(bg, colDim, 0.5);
+        }
+        if (red) { colRed = red; any = true; }
+        if (green) { colGreen = green; any = true; }
+        if (orange) { colAmber = orange; any = true; }
+        if (accent) { colAccent = accent; any = true; }
+        return any;
+    }
+
+    function applyThemeText(text) {
+        var map = {};
+        var re = /([A-Za-z_][\w]*)\s*=\s*"?#?([0-9a-fA-F]{6})"?/g;
+        var mm;
+        while ((mm = re.exec(String(text))) !== null) {
+            map[mm[1]] = "#" + mm[2];
+        }
+        return applyThemeMap(map);
+    }
+
+    function applyPywalText(text) {
+        try {
+            var d = JSON.parse(String(text));
+            var sp = d.special || {};
+            var cols = d.colors || {};
+            return applyThemeMap({ "background": sp.background, "foreground": sp.foreground,
+                "color1": cols.color1, "color2": cols.color2, "color3": cols.color3 });
+        } catch (e) {
+            return false;
+        }
+    }
+
+    FileView {
+        id: themeOmarchyState
+        path: (Quickshell.env("XDG_STATE_HOME") || homeDir + "/.local/state")
+            + "/omarchy/current/theme/colors.toml"
+        blockLoading: true
+    }
+
+    FileView {
+        id: themeOmarchyConfig
+        path: (Quickshell.env("XDG_CONFIG_HOME") || homeDir + "/.config")
+            + "/omarchy/current/theme/colors.toml"
+        blockLoading: true
+    }
+
+    FileView {
+        id: themePywal
+        path: (Quickshell.env("XDG_CACHE_HOME") || homeDir + "/.cache") + "/wal/colors.json"
+        blockLoading: true
+    }
     property real nowMs: Date.now()
     property string pendingKind: ""
 
@@ -133,7 +221,7 @@ Item {
     }
 
     function accentFor(f) {
-        return f < 0 ? "#808080" : (f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d"));
+        return f < 0 ? "#808080" : (f < 0.20 ? root.colRed : (f < 0.50 ? root.colAmber : root.colGreen));
     }
 
     function compactNum(v) {
@@ -502,6 +590,14 @@ Item {
     }
 
     Component.onCompleted: {
+        var themed = false;
+        try { themed = themeOmarchyState.loaded && applyThemeText(themeOmarchyState.text()); } catch (e) { }
+        if (!themed) {
+            try { themed = themeOmarchyConfig.loaded && applyThemeText(themeOmarchyConfig.text()); } catch (e) { }
+        }
+        if (!themed) {
+            try { applyPywalText(themePywal.text()); } catch (e) { }
+        }
         cachedProc.running = true;
         ensureTab();
     }
@@ -511,6 +607,7 @@ Item {
         property string label: ""
         property bool active: false
         property bool ok: true
+        property color fg: "white"
         signal clicked
         implicitWidth: btnLabel.implicitWidth + 20
         implicitHeight: 30
@@ -522,7 +619,7 @@ Item {
             id: btnLabel
             anchors.centerIn: parent
             text: parent.label
-            color: "white"
+            color: parent.fg
             font.pixelSize: 13
             font.bold: true
         }
@@ -533,6 +630,13 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: parent.clicked()
         }
+    }
+
+    IpcHandler {
+        target: "quwi.quota"
+
+        function toggle(): void { popup.visible = !popup.visible }
+        function refresh(): void { root.refresh() }
     }
 
     PanelWindow {
@@ -566,7 +670,7 @@ Item {
                         Text {
                             text: modelData.slugText || ""
                             visible: (modelData.slugText || "") !== ""
-                            color: "white"
+                            color: root.colText
                             opacity: 0.6
                             font.pixelSize: 14
                             font.bold: true
@@ -574,7 +678,7 @@ Item {
 
                         Text {
                             text: modelData.amountText || "$--"
-                            color: "white"
+                            color: root.colText
                             opacity: modelData.dim ? 0.55 : 1.0
                             font.family: root.numericFont
                             font.pixelSize: 14
@@ -591,7 +695,7 @@ Item {
                 width: 7
                 height: 7
                 radius: 3.5
-                color: "#d64541"
+                color: root.colRed
                 visible: root.alarm.length > 0
             }
 
@@ -611,7 +715,7 @@ Item {
             visible: false
             implicitWidth: 520
             implicitHeight: 560
-            color: "#24242e"
+            color: root.colBg
 
             ColumnLayout {
                 anchors.fill: parent
@@ -655,7 +759,7 @@ Item {
                                         Layout.alignment: Qt.AlignHCenter
                                         horizontalAlignment: Text.AlignHCenter
                                         text: root.labelOf(tabBtn.tabId)
-                                        color: "white"
+                                        color: root.colText
                                         opacity: tabBtn.selected ? 1.0 : 0.7
                                         font.pixelSize: 13
                                         font.bold: tabBtn.selected
@@ -670,7 +774,7 @@ Item {
                                         elide: Text.ElideRight
                                         maximumLineCount: 1
                                         text: root.quotaLine(tabBtn.tabId)
-                                        color: "white"
+                                        color: root.colText
                                         opacity: tabBtn.selected ? 0.85 : 0.55
                                         font.family: root.numericFont
                                         font.pixelSize: 11
@@ -683,7 +787,7 @@ Item {
                                     anchors.bottom: parent.bottom
                                     height: 3
                                     radius: 1
-                                    color: "white"
+                                    color: root.colText
                                     visible: tabBtn.selected
                                 }
 
@@ -700,7 +804,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: "#444454"
+                    color: root.colTrack
                 }
 
                 // ---- provider detail body ----
@@ -723,7 +827,7 @@ Item {
 
                             Text {
                                 text: root.amountBig(root.currentRecord)
-                                color: "white"
+                                color: root.colText
                                 font.family: root.numericFont
                                 font.pixelSize: 28
                                 font.bold: true
@@ -742,7 +846,7 @@ Item {
 
                             Text {
                                 text: root.loading ? "…" : ""
-                                color: "white"
+                                color: root.colText
                                 font.pixelSize: 16
                             }
                         }
@@ -751,7 +855,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 10
                             radius: 5
-                            color: "#444454"
+                            color: root.colTrack
                             visible: root.fracOf(root.currentRecord) >= 0
 
                             Rectangle {
@@ -775,14 +879,14 @@ Item {
 
                             Text {
                                 text: "Pace"
-                                color: "#b8b8c8"
+                                color: root.colDim
                             }
 
                             Item { Layout.fillWidth: true }
 
                             Text {
                                 text: root.paceText(root.currentRecord)
-                                color: "white"
+                                color: root.colText
                                 font.family: root.numericFont
                                 font.bold: true
                             }
@@ -797,14 +901,14 @@ Item {
 
                                 Text {
                                     text: modelData[0]
-                                    color: "#b8b8c8"
+                                    color: root.colDim
                                 }
 
                                 Item { Layout.fillWidth: true }
 
                                 Text {
                                     text: modelData[1]
-                                    color: "white"
+                                    color: root.colText
                                     font.family: root.numericFont
                                     font.bold: true
                                 }
@@ -821,7 +925,7 @@ Item {
 
                                 Text {
                                     text: String(modelData.scope)
-                                    color: "#b8b8c8"
+                                    color: root.colDim
                                 }
 
                                 Item { Layout.fillWidth: true }
@@ -829,7 +933,7 @@ Item {
                                 Text {
                                     text: root.countFmt(modelData.remaining_requests) + " req · "
                                         + root.countFmt(modelData.remaining_tokens) + " tok"
-                                    color: "white"
+                                    color: root.colText
                                     font.family: root.numericFont
                                     font.bold: true
                                 }
@@ -839,12 +943,12 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 1
-                            color: "#444454"
+                            color: root.colTrack
                         }
 
                         Text {
                             text: "Remaining at each refresh"
-                            color: "#b8b8c8"
+                            color: root.colDim
                         }
 
                         RowLayout {
@@ -867,7 +971,7 @@ Item {
 
                             Text {
                                 text: "No samples yet — refresh populates"
-                                color: "#b8b8c8"
+                                color: root.colDim
                                 visible: !root.currentRecord || !root.currentRecord.samples || root.currentRecord.samples.length === 0
                             }
                         }
@@ -876,7 +980,7 @@ Item {
                             Layout.fillWidth: true
                             text: (root.currentRecord && root.currentRecord.ok === false)
                                 ? String(root.currentRecord.error || "unavailable") : root.errorText
-                            color: "#d64541"
+                            color: root.colRed
                             wrapMode: Text.Wrap
                             visible: text.length > 0
                         }
@@ -906,7 +1010,7 @@ Item {
 
                         Text {
                             text: "Panel providers"
-                            color: "white"
+                            color: root.colText
                             font.bold: true
                             font.pixelSize: 13
                         }
@@ -931,8 +1035,8 @@ Item {
                                         Layout.preferredWidth: 18
                                         Layout.preferredHeight: 18
                                         radius: 3
-                                        color: ticked ? "#8ab4f8" : "transparent"
-                                        border.color: "#b8b8c8"
+                                        color: ticked ? root.colAccent : "transparent"
+                                        border.color: root.colDim
                                         border.width: 1
                                         opacity: provCol.isConfigured ? 1.0 : 0.45
 
@@ -955,7 +1059,7 @@ Item {
 
                                     Text {
                                         text: provCol.prov.label + " (" + provCol.prov.slug + ")"
-                                        color: "white"
+                                        color: root.colText
                                         opacity: provCol.isConfigured ? 1.0 : 0.55
                                     }
 
@@ -964,7 +1068,7 @@ Item {
                                     Text {
                                         text: !provCol.isConfigured ? "not configured"
                                             : (provCol.rec && provCol.rec.ok === false ? "error" : "configured")
-                                        color: "#b8b8c8"
+                                        color: root.colDim
                                         font.pixelSize: 11
                                     }
 
@@ -992,7 +1096,7 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.leftMargin: 28
                                     text: provCol.prov.hint
-                                    color: "#b8b8c8"
+                                    color: root.colDim
                                     font.pixelSize: 11
                                     wrapMode: Text.Wrap
                                 }
@@ -1001,7 +1105,7 @@ Item {
 
                         Text {
                             text: "Provider slug on the panel"
-                            color: "white"
+                            color: root.colText
                             font.bold: true
                         }
 
@@ -1026,7 +1130,7 @@ Item {
 
                         Text {
                             text: "Tab order"
-                            color: "white"
+                            color: root.colText
                             font.bold: true
                         }
 
@@ -1062,7 +1166,7 @@ Item {
 
                                     Text {
                                         text: root.labelOf(pid)
-                                        color: "white"
+                                        color: root.colText
                                     }
 
                                     Item { Layout.fillWidth: true }
@@ -1084,7 +1188,7 @@ Item {
 
                         Text {
                             text: "Figures font"
-                            color: "white"
+                            color: root.colText
                             font.bold: true
                         }
 
@@ -1112,14 +1216,14 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: "Amounts and percents use the chosen figure font. Labels stay in your system font."
-                            color: "#b8b8c8"
+                            color: root.colDim
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
 
                         Text {
                             text: "Display amounts"
-                            color: "white"
+                            color: root.colText
                             font.bold: true
                         }
 
@@ -1165,7 +1269,7 @@ Item {
                         text: root.currentRecord && root.currentRecord.fetched_at
                             ? "Checked " + Qt.formatDateTime(new Date(root.currentRecord.fetched_at), "HH:mm:ss")
                             : "Not checked yet"
-                        color: "#b8b8c8"
+                        color: root.colDim
                     }
 
                     Item { Layout.fillWidth: true }

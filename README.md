@@ -41,6 +41,7 @@ One shared core (`contents/code/fetch_quota.py`) drives every port, and adapters
 - Waybar (which covers Hyprland, Niri and other wlroots bars) uses the custom module in `adapters/waybar/`. Clicking it refreshes with one ping and the tooltip shows the details. `--apply-waybar` merges strict-JSON configs automatically and keeps a backup first.
 - GNOME Shell has a GJS extension in `adapters/gnome/`. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable quwi@kirijin`.
 - Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text and a details tooltip. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/quwi`, and add the `kirijin/quwi:quota` widget to a bar.
+- Omarchy (Quattro shell) installs as a shell plugin. Install the shared core with `./install.sh --only omarchy` (it validates the manifest, then runs `omarchy plugin add https://github.com/kirijin/quwi.git --enable`), then add Quwi Quota to a bar section. The plugin can also run from its own clone without the installed core.
 
 ## License
 
