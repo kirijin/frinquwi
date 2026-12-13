@@ -57,13 +57,31 @@ PlasmoidItem {
     function compactNum(v) {
         if (!isFinite(Number(v)) || Number(v) < 0) return "--";
         var n = Number(v);
-        if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
-        if (n >= 10000) return (n / 1000).toFixed(1) + "K";
+        if (n >= 1000000) return Math.round(n / 1000000) + "M";
+        if (n >= 1000) {
+            var k = Math.round(n / 1000);
+            return k >= 1000 ? "1M" : k + "K";
+        }
         return String(Math.round(n));
+    }
+
+    function panelUnit() {
+        return (config.display && config.display.panelUnit) || "$";
+    }
+
+    function slimMoney(v) {
+        var s = "$" + Number(v).toFixed(2);
+        return s.slice(-3) === ".00" ? s.slice(0, -3) : s;
     }
 
     function amountText(rec) {
         if (!rec || rec.ok === false) return "$--";
+        if (panelUnit() === "%") {
+            var lim = Number(rec.primary_limit), rem = Number(rec.primary_remaining);
+            if (isFinite(lim) && isFinite(rem) && lim > 0 && rem >= 0) {
+                return Math.floor(Math.min(1, rem / lim) * 100) + "%";
+            }
+        }
         if (rec.unit === "requests") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
                 ? compactNum(rec.primary_remaining) + " req" : "$--";
@@ -73,11 +91,15 @@ PlasmoidItem {
                 ? "Ŧ" + compactNum(rec.primary_remaining) : "$--";
         }
         return isFinite(Number(rec.remaining_usd)) && Number(rec.remaining_usd) >= 0
-            ? "$" + Number(rec.remaining_usd).toFixed(2) : "$--";
+            ? slimMoney(rec.remaining_usd) : "$--";
     }
 
     function widestText(rec) {
         if (!rec || rec.ok === false) return "$--";
+        if (panelUnit() === "%") {
+            var lim2 = Number(rec.primary_limit), rem2 = Number(rec.primary_remaining);
+            if (isFinite(lim2) && isFinite(rem2) && lim2 > 0 && rem2 >= 0) return "100%";
+        }
         if (rec.unit === "requests") {
             var wr = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
             return wr > 0 ? compactNum(wr) + " req" : "$--";
@@ -154,6 +176,7 @@ PlasmoidItem {
         onFontChanged: function (p) { root.startHelper(root.helperCommand("--set-font " + p)); }
         onDisplayModeChanged: function (m) { root.startHelper(root.helperCommand("--set-display-mode " + m)); }
         onDisplayTotalChanged: function (on) { root.startHelper(root.helperCommand("--set-show-total " + (on ? "1" : "0"))); }
+        onPanelUnitChanged: function (u) { root.startHelper(root.helperCommand("--set-panel-unit " + u)); }
         // Active tab is local UI state only; switching tabs never calls the helper.
     }
 

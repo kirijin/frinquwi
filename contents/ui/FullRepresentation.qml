@@ -28,6 +28,7 @@ Item {
     signal fontChanged(string preset)
     signal displayModeChanged(string mode)
     signal displayTotalChanged(bool on)
+    signal panelUnitChanged(string unit)
 
     implicitWidth: Kirigami.Units.gridUnit * 28
     implicitHeight: Kirigami.Units.gridUnit * 24
@@ -855,6 +856,27 @@ Item {
                     text: i18n("Show total next to amount")
                     checked: full.showTotal()
                     onToggled: full.displayTotalChanged(checked)
+                }
+
+                Text {
+                    text: i18n("Panel currency")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: ["$", "Ŧ", "%"]
+
+                        PlasmaComponents.Button {
+                            text: modelData
+                            checkable: true
+                            checked: ((full.config.display && full.config.display.panelUnit) || "$") === modelData
+                            onClicked: full.panelUnitChanged(modelData)
+                        }
+                    }
                 }
             }
         }

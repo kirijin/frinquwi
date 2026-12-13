@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.15"
+QUWI_VERSION = "0.2.16"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -292,7 +292,7 @@ def default_config() -> dict:
         "panel": {"providers": ["freeinference"], "slugMode": "auto"},
         "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys()), "activeTab": ""},
         "font": {"family": "auto"},
-        "display": {"mode": "remaining", "showTotal": False},
+        "display": {"mode": "remaining", "showTotal": False, "panelUnit": "$"},
     }
 
 
@@ -1073,6 +1073,7 @@ def main() -> int:
         "--set-font": ("font", "family", lambda v: v if v in ("auto", "blexmono", "firacode", "inter", "system") else None),
         "--set-display-mode": ("display", "mode", lambda v: v if v in ("remaining", "used") else None),
         "--set-show-total": ("display", "showTotal", lambda v: v == "1"),
+        "--set-panel-unit": ("display", "panelUnit", lambda v: v if v in ("$", "Ŧ", "%") else None),
     }
     for flag, (section, key, conv) in set_flags.items():
         if flag in args or any(a.startswith(flag + "=") for a in args):

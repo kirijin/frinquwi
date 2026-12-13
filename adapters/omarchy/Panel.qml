@@ -369,8 +369,23 @@ Panel {
         return filtered.length ? filtered : configured.slice(0, 1);
     }
 
+    function panelUnit() {
+        return (config.display && config.display.panelUnit) || "$";
+    }
+
+    function slimMoney(v) {
+        var s = "$" + Number(v).toFixed(2);
+        return s.slice(-3) === ".00" ? s.slice(0, -3) : s;
+    }
+
     function amountText(rec) {
         if (!rec || rec.ok === false) return "$--";
+        if (panelUnit() === "%") {
+            var lim = Number(rec.primary_limit), rem = Number(rec.primary_remaining);
+            if (isFinite(lim) && isFinite(rem) && lim > 0 && rem >= 0) {
+                return Math.floor(Math.min(1, rem / lim) * 100) + "%";
+            }
+        }
         if (rec.unit === "requests") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
                 ? compactNum(rec.primary_remaining) + " req" : "$--";
@@ -380,7 +395,7 @@ Panel {
                 ? "Ŧ" + compactNum(rec.primary_remaining) : "$--";
         }
         return isFinite(Number(rec.remaining_usd)) && Number(rec.remaining_usd) >= 0
-            ? "$" + Number(rec.remaining_usd).toFixed(2) : "$--";
+            ? slimMoney(rec.remaining_usd) : "$--";
     }
 
     function buildPanelTokens() {
@@ -1115,7 +1130,28 @@ Panel {
                         ok: !root.loading
                         onClicked: root.runAction(["--set-show-total", root.showTotal() ? "0" : "1"], "config")
                     }
-                }
+                    }
+
+                    Text {
+                    text: "Panel currency"
+                    color: root.foreground
+                    font.bold: true
+                    }
+
+                    RowLayout {
+                    spacing: 6
+
+                    Repeater {
+                        model: ["$", "Ŧ", "%"]
+
+                        Btn {
+                            label: modelData
+                            active: ((root.config.display && root.config.display.panelUnit) || "$") === modelData
+                            ok: !root.loading
+                            onClicked: root.runAction(["--set-panel-unit", modelData], "config")
+                        }
+                    }
+                    }
             }
         }
 
