@@ -89,4 +89,8 @@ python3 contents/code/fetch_quota.py
 
 It prints one JSON line, and `ok:true` with `remaining_usd` present means the helper is healthy.
 
-Status: v0.1.26, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+## License
+
+AGPL-3.0-or-later. See `LICENSE` for the full text.
+
+Status: v0.1.27, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

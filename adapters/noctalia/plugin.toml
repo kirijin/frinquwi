@@ -1,9 +1,9 @@
 id = "kirijin/frinquwi"
 name = "FreeInference Quota Widget"
-version = "0.1.26"
+version = "0.1.27"
 plugin_api = 24
 author = "kirijin"
-license = "GPL-3.0-or-later"
+license = "AGPL-3.0-or-later"
 description = "Remaining FreeInference daily quota (USD) on the bar; click refreshes, right-click imports the API key from the clipboard."
 icon = "gauge"
 tags = ["quota", "freeinference", "money"]
