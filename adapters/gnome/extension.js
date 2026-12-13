@@ -235,7 +235,7 @@ class QuwiIndicator extends PanelMenu.Button {
         this._rows.cost.label.text = `Probe ping cost: ${
             Number(data.cost_usd) >= 0 ? '$' + Number(data.cost_usd).toFixed(6) : '--'}`;
         this._rows.tokens.label.text = `Probe ping Ŧ: Ŧ${
-            Number(data.total_tokens) >= 0 ? String(Math.floor(Number(data.total_tokens))) : '--'}`;
+            Number(data.total_tokens) >= 0 ? Number(data.total_tokens).toLocaleString() : '--'}`;
         this._rows.checked.label.text = `Checked: ${data.fetched_at || '--'}`;
 
         const spark = sparkline(data.samples, limit);

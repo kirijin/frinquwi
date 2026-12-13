@@ -48,7 +48,7 @@ Item {
         { "id": "deepseek", "label": "DeepSeek", "slug": "DS",
           "hint": "DeepSeek Platform → API keys → create a key.",
           "url": "https://platform.deepseek.com" },
-        { "id": "vercel", "label": "Vercel AI Gateway", "slug": "VC",
+        { "id": "vercel", "label": "Vercel", "slug": "VC",
           "hint": "Vercel dashboard → AI Gateway → API keys → create a gateway key.",
           "url": "https://vercel.com/docs/ai-gateway" },
         { "id": "cerebras", "label": "Cerebras", "slug": "CE",
@@ -285,7 +285,7 @@ Item {
         }
         var ex = rec.extras || {};
         if (Number(ex.cost_usd) >= 0) rows.push([i18n("Probe ping cost"), "$" + Number(ex.cost_usd).toFixed(6)]);
-        if (Number(ex.total_tokens) >= 0) rows.push([i18n("Probe ping Ŧ"), "Ŧ" + String(Math.floor(Number(ex.total_tokens)))]);
+        if (Number(ex.total_tokens) >= 0) rows.push([i18n("Probe ping Ŧ"), "Ŧ" + compactNum(ex.total_tokens)]);
         if (ex.currency) rows.push([i18n("Currency"), String(ex.currency)]);
         if (ex.plan) rows.push([i18n("Plan"), String(ex.plan)]);
         if (ex.exceeded === true) rows.push([i18n("Budget exceeded"), i18n("yes")]);

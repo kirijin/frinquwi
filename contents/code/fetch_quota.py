@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.14"
+QUWI_VERSION = "0.2.15"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -80,7 +80,7 @@ PROVIDERS = {
         "aliases": ["deepseek"],
     },
     "vercel": {
-        "label": "Vercel AI Gateway", "slug": "VC",
+        "label": "Vercel", "slug": "VC",
         "env": ["AI_GATEWAY_API_KEY", "VERCEL_API_KEY"],
         "kind": "get",
         "url": "https://ai-gateway.vercel.sh/v1/credits",
