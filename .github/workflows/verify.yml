@@ -38,12 +38,13 @@ jobs:
           spec = importlib.util.spec_from_file_location("fq", "contents/code/fetch_quota.py")
           fq = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(fq)
-          assert fq.find_key() == ""
-          assert fq.store_key("hyi-testfakevalue1234567890")
+          assert fq.find_key("freeinference") == ""
+          assert fq.store_token("freeinference", "hyi-testfakevalue1234567890")
           assert stat.S_IMODE(os.stat(fq.env_path()).st_mode) == 0o600
-          assert fq.find_key() == "hyi-testfakevalue1234567890"
-          assert fq.store_key("nope") is False
-          assert fq.find_key() == "hyi-testfakevalue1234567890"
+          assert fq.find_key("freeinference") == "hyi-testfakevalue1234567890"
+          assert fq.store_token("freeinference", "nope") is False
+          assert fq.find_key("freeinference") == "hyi-testfakevalue1234567890"
+          assert "freeinference" in fq.configured_ids()
           state = {"ok": True, "remaining_usd": 1.5, "spent_usd": 38.5, "quota_usd": 40.0, "reset_at": "2030-01-01T00:00:00+00:00", "scope": "account", "window": "day", "cost_usd": 4.9e-06, "total_tokens": 14, "prompt_tokens": 13, "completion_tokens": 1, "model": "m", "fetched_at": "2030-01-01T00:00:00+00:00", "samples": []}
           assert fq.save_state(state)
           assert fq.load_state()["remaining_usd"] == 1.5

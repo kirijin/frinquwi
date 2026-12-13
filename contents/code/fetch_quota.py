@@ -880,6 +880,15 @@ def probe_provider(pid: str, token: str) -> bool:
         return False
 
 
+def store_token(pid: str, token: str) -> bool:
+    info = PROVIDERS.get(pid)
+    if not info or not token or len(token) < 8:
+        return False
+    if pid == "freeinference" and not (token.startswith("hyi-") and len(token) > 10):
+        return False
+    return _write_env_var(info["env"][0], token)
+
+
 def detect_and_store(text: str, hint: str = "") -> dict:
     tokens = extract_candidates(text)
     if not tokens:
@@ -900,8 +909,7 @@ def detect_and_store(text: str, hint: str = "") -> dict:
         tried.append((pid, tok))
         budget -= 1
         if probe_provider(pid, tok):
-            var = PROVIDERS[pid]["env"][0]
-            if _write_env_var(var, tok):
+            if store_token(pid, tok):
                 return {"ok": True, "provider": pid, "detected": True,
                         "probes": [p for p, _ in tried]}
             return {"ok": False, "error": "detected provider but failed to store key",
@@ -920,8 +928,7 @@ def store_forced(pid: str, text: str) -> dict:
     if not probe_provider(pid, token):
         return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token",
                 "probes": [pid]}
-    var = PROVIDERS[pid]["env"][0]
-    if _write_env_var(var, token):
+    if store_token(pid, token):
         return {"ok": True, "provider": pid, "detected": False, "probes": [pid]}
     return {"ok": False, "error": "failed to store key", "probes": [pid]}
 
