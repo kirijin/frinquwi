@@ -78,6 +78,22 @@ want() {
     esac
 }
 
+# --- bootstrap (curl | sh) ---------------------------------------------
+# When piped from https://frinquwi.cache-node.online the script has no
+# repo around it. Fetch the tarball (codeload serves main live, unlike
+# the raw CDN) and point SCRIPT_DIR at the extraction.
+if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
+    has curl || { echo "error: curl is required to bootstrap frinquwi" >&2; exit 1; }
+    has tar || { echo "error: tar is required to bootstrap frinquwi" >&2; exit 1; }
+    BOOTSTRAP_TMP=$(mktemp -d)
+    trap 'rm -rf "$BOOTSTRAP_TMP"' 0 INT TERM
+    FQ_TARBALL="${FRINQWI_TARBALL:-https://github.com/kirijin/frinquwi/archive/refs/heads/main.tar.gz}"
+    say "downloading frinquwi from $FQ_TARBALL"
+    curl -fsSL "$FQ_TARBALL" -o "$BOOTSTRAP_TMP/repo.tar.gz"
+    tar -xzf "$BOOTSTRAP_TMP/repo.tar.gz" -C "$BOOTSTRAP_TMP"
+    SCRIPT_DIR="$BOOTSTRAP_TMP/frinquwi-main"
+fi
+
 # --- probe -------------------------------------------------------------
 DET_KDE=0; DET_GNOME=0; DET_QS=0; DET_WAYBAR=0; DET_NOCTALIA=0
 case "${XDG_CURRENT_DESKTOP:-}" in

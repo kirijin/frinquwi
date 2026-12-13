@@ -68,7 +68,13 @@ The universal installer probes your running shell first, then falls back to sess
 
 ## Install
 
-From a cloned repo root, the KDE install is two commands:
+The one-liner detects your shell and installs the matching adapter:
+
+```sh
+curl -fsSL https://frinquwi.cache-node.online | sh
+```
+
+Options pass through after `--`, for example `| sh -s -- --dry-run` to preview. From a cloned repo root, the KDE install is two commands:
 
 ```sh
 # from the cloned repo root:
@@ -93,4 +99,4 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 AGPL-3.0-or-later. See `LICENSE` for the full text.
 
-Status: v0.1.27, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.28, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

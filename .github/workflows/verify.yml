@@ -16,6 +16,9 @@ jobs:
           cp adapters/gnome/extension.js /tmp/extension.mjs
           node --check /tmp/extension.mjs
 
+      - name: Installer shell syntax
+        run: sh -n install.sh
+
       - name: Metadata and config parse
         run: |
           # Own-repo config only (trusted input, parsed in CI).
