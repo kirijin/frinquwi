@@ -189,8 +189,11 @@ Panel {
     function compactNum(v) {
         if (!isFinite(Number(v)) || Number(v) < 0) return "--";
         var n = Number(v);
-        if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
-        if (n >= 10000) return (n / 1000).toFixed(1) + "K";
+        if (n >= 1000000) return Math.round(n / 1000000) + "M";
+        if (n >= 1000) {
+            var k = Math.round(n / 1000);
+            return k >= 1000 ? "1M" : k + "K";
+        }
         return String(Math.round(n));
     }
 
@@ -260,10 +263,10 @@ Panel {
         var rec = providers[id] || null;
         if (!rec) return "$--";
         if (rec.ok === false) return "unavailable";
-        if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req left";
-        if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok left";
+        if (rec.unit === "requests" || rec.unit === "tokens") return compactNum(rec.primary_remaining);
         var amt = Number(rec.remaining_usd);
-        var base = amt >= 1 ? "$" + Math.floor(amt) : fmtMoney(amt, 2);
+        if (!isFinite(amt) || amt < 0) return "$--";
+        var base = "$" + Math.floor(amt);
         var f = fracOf(rec);
         return f >= 0 ? base + " · " + Math.floor(f * 100) + "%" : base;
     }
