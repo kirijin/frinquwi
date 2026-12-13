@@ -94,6 +94,8 @@ Item {
         return sortAlpha(base);
     }
     property string currentTab: ""
+    property string wantedTab: ""
+    onWantedTabChanged: if (wantedTab) currentTab = wantedTab;
     property string tabBeforeSettings: ""
 
     function ensureTab() {

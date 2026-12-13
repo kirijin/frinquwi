@@ -111,6 +111,7 @@ PlasmoidItem {
 
     readonly property var panelTokens: buildPanelTokens()
     property var alarm: []
+    property string pendingProvider: ""
 
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground
     toolTipMainText: remaining >= 0 ? "$" + remaining.toFixed(2) + " " + i18n("remaining today") : i18n("FreeInference quota")
@@ -130,13 +131,13 @@ PlasmoidItem {
         alarm: root.alarm
         numericFont: root.numericFont
         onProviderClicked: function (pid) {
-            fullRep.currentTab = pid;
+            root.pendingProvider = pid;
             root.expanded = !root.expanded;
         }
     }
 
     fullRepresentation: FullRepresentation {
-        id: fullRep
+        wantedTab: root.pendingProvider
         providers: root.providers
         configured: root.configured
         config: root.config
