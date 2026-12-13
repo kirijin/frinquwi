@@ -27,6 +27,8 @@ Item {
     signal slugModeChanged(string mode)
     signal tabOrderChanged(string value)
     signal fontChanged(string preset)
+    signal displayModeChanged(string mode)
+    signal displayTotalChanged(bool on)
 
     implicitWidth: Kirigami.Units.gridUnit * 28
     implicitHeight: Kirigami.Units.gridUnit * 24
@@ -141,16 +143,57 @@ Item {
         return (isFinite(Number(v)) && Number(v) >= 0) ? Number(v).toLocaleString() : "--";
     }
 
+    function displayMode() {
+        return (config.display && config.display.mode) || "remaining";
+    }
+
+    function showTotal() {
+        return !!(config.display && config.display.showTotal);
+    }
+
+    function spentText(rec) {
+        if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "requests" || rec.unit === "tokens") {
+            var suffix = rec.unit === "requests" ? " req" : " tok";
+            var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
+                ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
+            return used >= 0 ? compactNum(used) + suffix : "$--";
+        }
+        return fmtMoney(rec.spent_usd, 4);
+    }
+
+    function totalText(rec) {
+        if (!rec) return "";
+        if (rec.unit === "requests") return Number(rec.primary_limit) >= 0 ? countFmt(rec.primary_limit) + " req" : "";
+        if (rec.unit === "tokens") return Number(rec.primary_limit) >= 0 ? countFmt(rec.primary_limit) : "";
+        return Number(rec.limit_usd) >= 0 ? fmtMoney(rec.limit_usd, 2) : "";
+    }
+
     function amountBig(rec) {
         if (!rec || rec.ok === false) return "$--";
-        if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req";
-        if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok";
-        return fmtMoney(rec.remaining_usd, 4);
+        var base;
+        if (displayMode() === "used") {
+            base = spentText(rec);
+        } else if (rec.unit === "requests") {
+            base = compactNum(rec.primary_remaining) + " req";
+        } else if (rec.unit === "tokens") {
+            base = compactNum(rec.primary_remaining) + " tok";
+        } else {
+            base = fmtMoney(rec.remaining_usd, 4);
+        }
+        if (base !== "$--" && showTotal()) {
+            var tot = totalText(rec);
+            if (tot) base += " / " + tot;
+        }
+        return base;
     }
 
     function percentText(rec) {
         var f = fracOf(rec);
-        return f >= 0 ? (f * 100).toFixed(2) + "% left" : "";
+        if (f < 0) return "";
+        return displayMode() === "used"
+            ? ((1 - f) * 100).toFixed(2) + "% used"
+            : (f * 100).toFixed(2) + "% left";
     }
 
     function quotaLine(id) {
@@ -732,6 +775,36 @@ Item {
                     opacity: 0.65
                     font.pixelSize: (Kirigami.Units.fontSize - 2) | 0
                     wrapMode: Text.Wrap
+                }
+
+                Text {
+                    text: i18n("Display amounts")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents.Button {
+                        text: i18n("Remaining")
+                        checkable: true
+                        checked: full.displayMode() === "remaining"
+                        onClicked: full.displayModeChanged("remaining")
+                    }
+
+                    PlasmaComponents.Button {
+                        text: i18n("Used")
+                        checkable: true
+                        checked: full.displayMode() === "used"
+                        onClicked: full.displayModeChanged("used")
+                    }
+                }
+
+                PlasmaComponents.CheckBox {
+                    text: i18n("Show total next to amount")
+                    checked: full.showTotal()
+                    onToggled: full.displayTotalChanged(checked)
                 }
             }
         }

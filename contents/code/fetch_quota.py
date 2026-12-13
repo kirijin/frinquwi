@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
+QUWI_VERSION = "0.2.7"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -292,6 +293,7 @@ def default_config() -> dict:
         "panel": {"providers": ["freeinference"], "slugMode": "auto"},
         "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys()), "activeTab": ""},
         "font": {"family": "auto"},
+        "display": {"mode": "remaining", "showTotal": False},
     }
 
 
@@ -423,6 +425,29 @@ def probe_fonts() -> dict:
     }
 
 
+def compute_alarm(state: dict, cfg: dict) -> list:
+    ticked = set((cfg.get("panel") or {}).get("providers") or [])
+    records = state.get("providers") or {}
+    out = []
+    for pid in configured_ids():
+        if pid in ticked:
+            continue
+        rec = records.get(pid)
+        if not isinstance(rec, dict):
+            continue
+        if rec.get("ok") is False:
+            out.append({"id": pid, "label": PROVIDERS[pid]["label"], "frac": -1, "error": True})
+            continue
+        rem = _float_or_none(rec.get("primary_remaining"))
+        lim = _float_or_none(rec.get("primary_limit"))
+        if rem is not None and lim is not None and lim > 0 and rem >= 0:
+            frac = rem / lim
+            if frac < 0.20:
+                out.append({"id": pid, "label": PROVIDERS[pid]["label"],
+                            "frac": round(frac, 4), "error": False})
+    return out
+
+
 def build_output(state: dict, cached: bool) -> dict:
     primary = pick_primary(state)
     records = state.get("providers") or {}
@@ -435,6 +460,7 @@ def build_output(state: dict, cached: bool) -> dict:
         "configured": configured_ids(),
         "config": load_config(),
         "fonts": probe_fonts(),
+        "alarm": compute_alarm(state, load_config()),
         "error": "" if any_ok else "no cached quota yet; press Refresh",
     }
     out.update(legacy_mirror(state))
@@ -1026,6 +1052,40 @@ def opt_value(args: list, name: str) -> str:
     return ""
 
 
+def doctor_output() -> dict:
+    cfg = load_config()
+    state = load_state()
+    records = state.get("providers") or {}
+    try:
+        env_mode = oct(os.stat(env_path()).st_mode)[-3:]
+    except OSError:
+        env_mode = ""
+    return {
+        "ok": True,
+        "version": QUWI_VERSION,
+        "helper": os.path.abspath(__file__),
+        "config_path": config_path(),
+        "state_path": state_path(),
+        "env_path": env_path(),
+        "env_present": os.path.exists(env_path()),
+        "env_mode": env_mode,
+        "configured": configured_ids(),
+        "config": cfg,
+        "fonts": probe_fonts(),
+        "alarm": compute_alarm(state, cfg),
+        "providers": {
+            pid: {
+                "label": info["label"],
+                "slug": info["slug"],
+                "has_key": bool(find_key(pid)),
+                "last_ok": bool((records.get(pid) or {}).get("ok")),
+                "fetched_at": str((records.get(pid) or {}).get("fetched_at", "")),
+            }
+            for pid, info in PROVIDERS.items()
+        },
+    }
+
+
 def main() -> int:
     args = sys.argv[1:]
 
@@ -1085,6 +1145,8 @@ def main() -> int:
         "--set-tab-list": ("popup", "order", lambda v: [p for p in v.split(",") if p in PROVIDERS]),
         "--set-active-tab": ("popup", "activeTab", lambda v: v),
         "--set-font": ("font", "family", lambda v: v if v in ("auto", "blexmono", "firacode", "inter", "system") else None),
+        "--set-display-mode": ("display", "mode", lambda v: v if v in ("remaining", "used") else None),
+        "--set-show-total": ("display", "showTotal", lambda v: v == "1"),
     }
     for flag, (section, key, conv) in set_flags.items():
         if flag in args or any(a.startswith(flag + "=") for a in args):
@@ -1096,6 +1158,10 @@ def main() -> int:
             save_config_patch({section: {key: value}})
             emit({"ok": True, "action": "config"})
             return 0
+
+    if "--doctor" in args:
+        emit(doctor_output())
+        return 0
 
     if "--cached" in args:
         state = load_state()

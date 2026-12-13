@@ -29,6 +29,7 @@ Item {
     property var fonts: ({})
     property bool loading: false
     property string errorText: ""
+    property var alarm: []
     property real nowMs: Date.now()
     property string pendingKind: ""
 
@@ -152,16 +153,57 @@ Item {
         return (isFinite(Number(v)) && Number(v) >= 0) ? Number(v).toLocaleString() : "--";
     }
 
+    function displayMode() {
+        return (config.display && config.display.mode) || "remaining";
+    }
+
+    function showTotal() {
+        return !!(config.display && config.display.showTotal);
+    }
+
+    function spentText(rec) {
+        if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "requests" || rec.unit === "tokens") {
+            var suffix = rec.unit === "requests" ? " req" : " tok";
+            var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
+                ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
+            return used >= 0 ? compactNum(used) + suffix : "$--";
+        }
+        return fmtMoney(rec.spent_usd, 4);
+    }
+
+    function totalText(rec) {
+        if (!rec) return "";
+        if (rec.unit === "requests") return Number(rec.primary_limit) >= 0 ? countFmt(rec.primary_limit) + " req" : "";
+        if (rec.unit === "tokens") return Number(rec.primary_limit) >= 0 ? countFmt(rec.primary_limit) : "";
+        return Number(rec.limit_usd) >= 0 ? fmtMoney(rec.limit_usd, 2) : "";
+    }
+
     function amountBig(rec) {
         if (!rec || rec.ok === false) return "$--";
-        if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req";
-        if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok";
-        return fmtMoney(rec.remaining_usd, 4);
+        var base;
+        if (displayMode() === "used") {
+            base = spentText(rec);
+        } else if (rec.unit === "requests") {
+            base = compactNum(rec.primary_remaining) + " req";
+        } else if (rec.unit === "tokens") {
+            base = compactNum(rec.primary_remaining) + " tok";
+        } else {
+            base = fmtMoney(rec.remaining_usd, 4);
+        }
+        if (base !== "$--" && showTotal()) {
+            var tot = totalText(rec);
+            if (tot) base += " / " + tot;
+        }
+        return base;
     }
 
     function percentText(rec) {
         var f = fracOf(rec);
-        return f >= 0 ? (f * 100).toFixed(2) + "% left" : "";
+        if (f < 0) return "";
+        return displayMode() === "used"
+            ? ((1 - f) * 100).toFixed(2) + "% used"
+            : (f * 100).toFixed(2) + "% left";
     }
 
     function quotaLine(id) {
@@ -341,6 +383,7 @@ Item {
             providers = data.providers;
             errorText = "";
         }
+        if (data.alarm) alarm = data.alarm;
         if (!data.ok && !data.providers) {
             errorText = data.error ? String(data.error) : "Quota fetch failed";
         }
@@ -475,7 +518,7 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: tokensRow.implicitWidth + 24
+            width: tokensRow.implicitWidth + 24 + (root.alarm.length ? 14 : 0)
 
             Row {
                 id: tokensRow
@@ -507,6 +550,17 @@ Item {
                         }
                     }
                 }
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 7
+                height: 7
+                radius: 3.5
+                color: "#d64541"
+                visible: root.alarm.length > 0
             }
 
             MouseArea {
@@ -1009,6 +1063,37 @@ Item {
                             color: "#b8b8c8"
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
+                        }
+
+                        Text {
+                            text: "Display amounts"
+                            color: "white"
+                            font.bold: true
+                        }
+
+                        RowLayout {
+                            spacing: 6
+
+                            Btn {
+                                label: "Remaining"
+                                active: root.displayMode() === "remaining"
+                                ok: !root.loading
+                                onClicked: root.runAction(["--set-display-mode", "remaining"], "config")
+                            }
+
+                            Btn {
+                                label: "Used"
+                                active: root.displayMode() === "used"
+                                ok: !root.loading
+                                onClicked: root.runAction(["--set-display-mode", "used"], "config")
+                            }
+
+                            Btn {
+                                label: "Show total"
+                                active: root.showTotal()
+                                ok: !root.loading
+                                onClicked: root.runAction(["--set-show-total", root.showTotal() ? "0" : "1"], "config")
+                            }
                         }
                     }
                 }

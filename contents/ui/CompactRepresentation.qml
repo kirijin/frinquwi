@@ -10,6 +10,7 @@ Item {
     // Each token: {id, slugText, amountText, widestText, dim}.
     property var tokens: []
     property string numericFont: "monospace"
+    property var alarm: []
 
     signal toggled
 
@@ -19,6 +20,7 @@ Item {
     // string, so digit-count changes never resize the widget.
     // Padding: 1x smallSpacing total.
     readonly property real contentWidth: tokensRow.implicitWidth + Kirigami.Units.smallSpacing
+        + (alarm.length ? Kirigami.Units.smallSpacing * 2 : 0)
 
     implicitWidth: contentWidth
     implicitHeight: Kirigami.Units.gridUnit
@@ -83,6 +85,17 @@ Item {
                 }
             }
         }
+    }
+
+    Rectangle {
+        anchors.right: parent.right
+        anchors.rightMargin: Kirigami.Units.smallSpacing
+        anchors.verticalCenter: parent.verticalCenter
+        width: 6
+        height: 6
+        radius: 3
+        color: Kirigami.Theme.negativeTextColor
+        visible: compact.alarm.length > 0
     }
 
     MouseArea {
