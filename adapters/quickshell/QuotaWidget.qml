@@ -231,6 +231,38 @@ Item {
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
     }
 
+    function fmtAmount(rec, v) {
+        if (!rec) return "--";
+        if (rec.unit === "requests") return compactNum(v) + " req";
+        if (rec.unit === "tokens") return compactNum(v) + " tok";
+        return fmtMoney(v, 2);
+    }
+
+    function paceText(rec) {
+        if (!rec || rec.ok === false || !rec.samples || rec.samples.length < 2) return "";
+        var reset = rec.reset_at ? String(rec.reset_at) : "";
+        var win = rec.samples.filter(function (s) {
+            if (!s || !isFinite(Number(s.t)) || !isFinite(Number(s.r)) || Number(s.r) < 0) return false;
+            return !reset || String(s.x || "") === reset;
+        });
+        if (win.length < 2) return "";
+        var first = win[0];
+        var last = win[win.length - 1];
+        var span = Number(last.t) - Number(first.t);
+        var spent = Number(first.r) - Number(last.r);
+        if (!(span >= 60000) || !(spent > 0)) return "";
+        var rem = Number(rec.primary_remaining);
+        if (!isFinite(rem) || rem < 0) return "";
+        var rate = spent / span;
+        var depleteAt = Number(last.t) + rem / rate;
+        var resetMs = reset ? new Date(reset).getTime() : NaN;
+        if (isFinite(resetMs) && Number(last.t) < resetMs && depleteAt > resetMs) {
+            var finish = rem - rate * (resetMs - Number(last.t));
+            return "finishes with " + fmtAmount(rec, finish);
+        }
+        return "runs out ~" + Qt.formatDateTime(new Date(depleteAt), "HH:mm");
+    }
+
     function buildRows(rec) {
         if (!rec) return [];
         var rows = [];
@@ -733,6 +765,26 @@ Item {
                                 Behavior on width {
                                     NumberAnimation { duration: 300 }
                                 }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 16
+                            visible: root.paceText(root.currentRecord) !== ""
+
+                            Text {
+                                text: "Pace"
+                                color: "#b8b8c8"
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Text {
+                                text: root.paceText(root.currentRecord)
+                                color: "white"
+                                font.family: root.numericFont
+                                font.bold: true
                             }
                         }
 
