@@ -1,15 +1,15 @@
 -- FreeInference Quota bar widget for Noctalia.
 --
 -- Data comes from the shared core helper installed at
--- ~/.local/share/freeinference-quota/fetch_quota.py, which
+-- ~/.local/share/frinquwi/fetch_quota.py, which
 -- also owns the state file read below. update() only re-reads
 -- cached state (no network); onClick runs one manual ping;
 -- onRightClick imports the API key from the clipboard via
 -- the helper's --store-clipboard mode (wl-paste/xclip),
 -- then refreshes once.
 
-local HELPER = noctalia.expandPath("~/.local/share/freeinference-quota/fetch_quota.py")
-local STATE_PATH = noctalia.expandPath("~/.local/state/freeinference-quota/state.json")
+local HELPER = noctalia.expandPath("~/.local/share/frinquwi/fetch_quota.py")
+local STATE_PATH = noctalia.expandPath("~/.local/state/frinquwi/state.json")
 
 local state = nil
 local loading = false

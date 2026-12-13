@@ -1,105 +1,65 @@
-# FreeInference Quota (Plasma 6 plasmoid)
+# frinquwi — FreeInference Quota Widget
 
-Panel: only the number — `$[remaining_usd]`, e.g. `$8.02`.
-Popup (click): everything else, with visual indicators.
+<img src="assets/frinquwi.svg" width="96" alt="frinquwi icon">
+
+I built frinquwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a single number, something like `$8.02`. Click it and you get the full picture without leaving the desktop.
 
 ## Data source
 
-The provider returns `usage.quota` (remaining / spent / limit /
-reset_at / scope / window) inside every `/v1/chat/completions`
-response. `contents/code/fetch_quota.py` reads the key from
-`~/.config/freeinference-quota/.env` (`FREEINFERENCE_API_KEY`);
-sends one `max_tokens=1` ping (~$0.000005) and prints normalized
-JSON. The key is never printed.
-
-Dashboard session endpoints (`/user/usage` etc.) are deliberately
-not used: they require a browser session cookie, not the API key.
+FreeInference includes a `usage.quota` object in every `/v1/chat/completions` response, with remaining, spent, limit, reset time, scope and window. The helper in `contents/code/fetch_quota.py` reads your key from `~/.config/frinquwi/.env` under `FREEINFERENCE_API_KEY`, sends one `max_tokens=1` ping (about $0.000005) and prints normalized JSON. Your key is never printed, and we don't use the dashboard session endpoints because those need a browser cookie rather than an API key.
 
 ## Importing your own API key
 
-No key ships with this repo. Bring your own:
+No key ships with this repo, so you'll need to bring your own before the widget can talk to FreeInference.
 
-1. Register at https://freeinference.org and open the dashboard's
-   API Keys page. Create a key — it starts with `hyi-`.
-2. Easiest: copy the key, open the popup, and click the key
-   button in the bottom-right corner. The helper grabs the
-   clipboard (`wl-paste` on Wayland, `xclip` on X11 if installed),
-   validates it, stores it at
-   `~/.config/freeinference-quota/.env` with mode 0600, then
-   refreshes the quota.
-3. Manual alternative:
+1. Register at https://freeinference.org and open the dashboard's API Keys page. Create a key and you'll get a value starting with `hyi-`.
+2. The easy way is to copy that key, open the popup and click the key button in the bottom-right corner. The helper grabs the clipboard (`wl-paste` on Wayland, `xclip` on X11 if you have it installed), checks the value looks like a key, stores it at `~/.config/frinquwi/.env` with mode 0600 and then refreshes the quota for you.
+3. If you'd rather do it by hand, create the file yourself:
 
    ```sh
-   mkdir -p ~/.config/freeinference-quota
-   printf 'FREEINFERENCE_API_KEY=hyi-your-key-here\n' > ~/.config/freeinference-quota/.env
-   chmod 600 ~/.config/freeinference-quota/.env
+   mkdir -p ~/.config/frinquwi
+   printf 'FREEINFERENCE_API_KEY=hyi-your-key-here\n' > ~/.config/frinquwi/.env
+   chmod 600 ~/.config/frinquwi/.env
    ```
 
-   The variable may also be named `FREEINFERENCE`.
+   `FREEINFERENCE` works as the variable name too, if you prefer it shorter.
 
-4. Verify (costs one ~$0.000005 ping):
+4. You can verify the setup with one more tiny ping:
 
    ```sh
    python3 contents/code/fetch_quota.py
    ```
 
-   One JSON line with `"ok": true` and `remaining_usd` = healthy.
+   A single JSON line with `"ok": true` and a `remaining_usd` field means you're good to go.
 
-Security: the key is read at runtime only and never printed.
-It lives in the single private env file above (0600); the widget
-itself stores nothing. KWallet has no QML binding for plasmoids,
-and no secret-service Python library is assumed — hence the
-private file. Never commit that `.env` — `.gitignore` covers it.
+On security, the honest summary is short. The key is read at runtime only, it's never printed, and it lives in that one private env file with mode 0600 while the widget itself stores nothing. KWallet doesn't expose a QML binding plasmoids can call, and I didn't want to assume a secret-service Python library on every machine, so a private file it is. Please don't commit your `.env` anywhere. The repo's `.gitignore` covers it, but your key deserves better than git history.
 
 ## Refresh policy
 
-Manual only. No timers poll the provider, and opening the popup
-never refreshes. The Refresh button in the popup is the trigger
-(the key button refreshes once after a successful import).
-The panel number is served from the last cached value
-(persisted in plasmoid config) until the next refresh. Compact
-width is TextMetrics-fixed on the widest probed amount
-(max of quota_usd limit and remaining_usd; placeholder width
-before the first probe) plus 1x theme spacing total.
+Manual only. No timers poll the provider, and opening the popup doesn't refresh anything by itself. The Refresh button in the popup is the trigger, although the key button also refreshes once after a successful import. Until you press something, the panel number comes from the last cached value we persisted in the plasmoid config.
+
+Compact width is TextMetrics-fixed on the widest probed amount, which is the max of the probed `quota_usd` limit and `remaining_usd`. Before the first probe it mirrors the placeholder label width, and we add 1x theme spacing total on top. No quota figure is baked into the widget, so a provider-side limit change can't clip the number.
 
 ## Popup contents
 
-- Big remaining $, percent left (colored by state)
-- Quota bar (red < 20% left, amber < 50%, green otherwise)
-- Rows: daily limit, spent, remaining, scope/window,
-  reset time (local), live reset countdown, probe ping cost/tokens
-- Sample bars: remaining recorded at each refresh (last 48)
-- Key button (bottom-right): import API key from clipboard
-- Errors inline; stale value stays visible on failure
+- Big remaining amount in dollars, with percent left colored by state
+- Quota bar (red under 20% left, amber under 50%, green otherwise)
+- Daily limit, spent today, remaining, scope/window, reset time in your local timezone, a live reset countdown, and the probe ping cost/tokens
+- Sample bars showing remaining at each refresh you've done (last 48)
+- Key button in the bottom-right corner for clipboard import
+- Errors inline, with the stale value left visible when a fetch fails
 
 ## Ports (experimental)
 
-Shared core: `contents/code/fetch_quota.py`, installed to
-`~/.local/share/freeinference-quota/` by `install.sh`.
-State (last quota + samples) lives in
-`~/.local/state/freeinference-quota/state.json`; adapters
-read it without network and only ping on manual Refresh.
+One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/frinquwi/` by `install.sh`, and the last quota plus samples live in `~/.local/state/frinquwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
 
-- **KDE Plasma** — the plasmoid in this repo (canonical).
-- **Quickshell** — profile in `adapters/quickshell/`:
-  `quickshell -c freeinference-quota`, or instantiate
-  `QuotaWidget.qml` in your own bar layout.
-- **Waybar (Hyprland/Niri/wlroots)** — custom module in
-  `adapters/waybar/`: click refreshes (one ping), tooltip
-  shows details. The installer writes an example snippet;
-  `--apply-waybar` merges strict-JSON configs with backup.
-- **GNOME Shell** — extension in `adapters/gnome/`:
-  panel label + popup menu (GJS). Install via
-  `./install.sh --only gnome`, restart GNOME Shell,
-  then `gnome-extensions enable freeinference-quota@kirijin`.
-- **Noctalia** — Luau plugin in `adapters/noctalia/`:
-  bar text + tooltip details, click refreshes,
-  right-click imports the key. Install via
-  `./install.sh --only noctalia`, enable with
-  `noctalia msg plugins enable kirijin/freeinference-quota`,
-  add widget `kirijin/freeinference-quota:quota`.
+- KDE Plasma is the canonical plasmoid in this repo.
+- Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c frinquwi`, or instantiate `QuotaWidget.qml` inside your own bar layout if Quickshell already runs as your shell.
+- Waybar (which covers Hyprland, Niri and other wlroots bars) uses the custom module in `adapters/waybar/`. Clicking it refreshes with one ping, the tooltip shows the details, and the installer writes an example snippet for you. Passing `--apply-waybar` merges strict-JSON configs automatically and keeps a backup first.
+- GNOME Shell has an extension in `adapters/gnome/` with a panel label and popup menu written in GJS. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable frinquwi@kirijin`.
+- Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text, a details tooltip, click to refresh and right-click to import your key. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/frinquwi`, and add the `kirijin/frinquwi:quota` widget to a bar.
 
-Universal installer (probes the running shell first):
+The universal installer probes your running shell first, then falls back to session variables and installed binaries. A dry run shows you the plan without writing anything:
 
 ```sh
 ./install.sh --dry-run   # probe only, writes nothing
@@ -108,6 +68,8 @@ Universal installer (probes the running shell first):
 
 ## Install
 
+From a cloned repo root, the KDE install is two commands:
+
 ```sh
 # from the cloned repo root:
 kpackagetool6 -t Plasma/Applet -i .
@@ -115,16 +77,16 @@ kpackagetool6 -t Plasma/Applet -i .
 kpackagetool6 -t Plasma/Applet -u .
 ```
 
-Then add "FreeInference Quota" from the widget picker.
+After that, add "FreeInference Quota Widget" from the widget picker and you're done.
 
 ## Verify helper alone
+
+Run the helper straight from the repo root with:
 
 ```sh
 python3 contents/code/fetch_quota.py
 ```
 
-Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
+It prints one JSON line, and `ok:true` with `remaining_usd` present means the helper is healthy.
 
-Status: v0.1.25, built 2026-12-12, live-verified on the panel
-by the user (compact sizing, popup, countdown). Errors, if any:
-`journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.26, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

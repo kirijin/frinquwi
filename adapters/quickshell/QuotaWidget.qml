@@ -4,12 +4,12 @@ import QtQuick
 import QtQuick.Layouts
 
 // FreeInference Quota widget for Quickshell.
-// Standalone profile: run with `quickshell -c freeinference-quota`.
+// Standalone profile: run with `quickshell -c frinquwi`.
 // To embed in an existing shell config, instantiate QuotaWidget
 // inside your bar layout instead of using shell.qml's PanelWindow.
 //
 // Data comes from the shared core helper installed at
-// ~/.local/share/freeinference-quota/fetch_quota.py:
+// ~/.local/share/frinquwi/fetch_quota.py:
 //   --cached           read state file, no network (startup)
 //   (no args)          one manual ping, writes state file
 //   --store-clipboard  import API key from clipboard (wl-paste/xclip)
@@ -21,7 +21,7 @@ Item {
     property bool loading: false
     property string errorText: ""
 
-    readonly property string helperPath: (Quickshell.env("HOME") || "") + "/.local/share/freeinference-quota/fetch_quota.py"
+    readonly property string helperPath: (Quickshell.env("HOME") || "") + "/.local/share/frinquwi/fetch_quota.py"
     readonly property real remaining: state && isFinite(Number(state.remaining_usd)) ? Number(state.remaining_usd) : -1
     readonly property real spent: state && isFinite(Number(state.spent_usd)) ? Number(state.spent_usd) : -1
     readonly property real limit: state && isFinite(Number(state.quota_usd)) ? Number(state.quota_usd) : -1

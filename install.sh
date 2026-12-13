@@ -5,7 +5,7 @@
 # then installed binaries) and installs the shared core helper
 # plus the adapter for your shell/compositor:
 #   KDE Plasma   -> plasmoid package (kpackagetool6)
-#   Quickshell   -> named profile ~/.config/quickshell/freeinference-quota
+#   Quickshell   -> named profile ~/.config/quickshell/frinquwi
 #   Waybar       -> custom module (covers Hyprland, Niri, wlroots bars)
 #   GNOME Shell  -> extension ~/.local/share/gnome-shell/extensions/...
 #   Noctalia     -> plugin ~/.local/share/noctalia/plugins/kirijin/...
@@ -16,8 +16,8 @@
 set -eu
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd -P)
-CORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/freeinference-quota"
-QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/freeinference-quota"
+CORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frinquwi"
+QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/frinquwi"
 WB_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/waybar"
 DRY_RUN=0
 ONLY=""
@@ -117,11 +117,12 @@ fi
 
 # --- shared core -------------------------------------------------------
 install_core() {
-    run mkdir -p "$CORE_DIR" "$HOME/.config/freeinference-quota"
+    run mkdir -p "$CORE_DIR" "${XDG_CONFIG_HOME:-$HOME/.config}/frinquwi" "$HOME/.local/share/icons/hicolor/scalable/apps"
     run cp "$SCRIPT_DIR/contents/code/fetch_quota.py" "$CORE_DIR/fetch_quota.py"
+    run cp "$SCRIPT_DIR/assets/frinquwi.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/frinquwi.svg"
     run chmod +x "$CORE_DIR/fetch_quota.py"
     say "core target: $CORE_DIR/fetch_quota.py"
-    say "put your key at ~/.config/freeinference-quota/.env (see README)"
+    say "put your key at ~/.config/frinquwi/.env (see README)"
 }
 
 # --- KDE Plasma ----------------------------------------------------------
@@ -149,28 +150,28 @@ install_quickshell() {
         say "Quickshell is already running as a shell: import QuotaWidget.qml"
         say "into your own bar instead of starting a second profile."
     else
-        say "run it with: quickshell -c freeinference-quota"
+        say "run it with: quickshell -c frinquwi"
     fi
 }
 
 # --- GNOME Shell -----------------------------------------------------------
 install_gnome() {
-    dest="$HOME/.local/share/gnome-shell/extensions/freeinference-quota@kirijin"
+    dest="$HOME/.local/share/gnome-shell/extensions/frinquwi@kirijin"
     run mkdir -p "$dest"
     run cp "$SCRIPT_DIR/adapters/gnome/ext-metadata.json" "$SCRIPT_DIR/adapters/gnome/extension.js" "$SCRIPT_DIR/adapters/gnome/stylesheet.css" "$dest/"
     run mv "$dest/ext-metadata.json" "$dest/metadata.json"
     say "GNOME extension target: $dest"
     say "enable after restarting GNOME Shell (logout on Wayland):"
-    say "  gnome-extensions enable freeinference-quota@kirijin"
+    say "  gnome-extensions enable frinquwi@kirijin"
 }
 
 install_noctalia() {
-    dest="$HOME/.local/share/noctalia/plugins/kirijin/freeinference-quota"
+    dest="$HOME/.local/share/noctalia/plugins/kirijin/frinquwi"
     run mkdir -p "$dest"
     run cp "$SCRIPT_DIR/adapters/noctalia/plugin.toml" "$SCRIPT_DIR/adapters/noctalia/widget.luau" "$dest/"
     say "Noctalia plugin target: $dest"
-    say "enable with: noctalia msg plugins enable kirijin/freeinference-quota"
-    say "then add widget type kirijin/freeinference-quota:quota to a bar"
+    say "enable with: noctalia msg plugins enable kirijin/frinquwi"
+    say "then add widget type kirijin/frinquwi:quota to a bar"
 }
 
 # --- Waybar --------------------------------------------------------------
@@ -220,15 +221,15 @@ PY
 install_waybar() {
     run mkdir -p "$CORE_DIR" "$WB_DIR"
     run cp "$SCRIPT_DIR/adapters/waybar/freeinference_bar.py" "$CORE_DIR/waybar.py"
-    if [ -e "$WB_DIR/freeinference-module.jsonc" ]; then
-        say "waybar snippet already exists: $WB_DIR/freeinference-module.jsonc"
+    if [ -e "$WB_DIR/frinquwi-module.jsonc" ]; then
+        say "waybar snippet already exists: $WB_DIR/frinquwi-module.jsonc"
     else
-        run cp "$SCRIPT_DIR/adapters/waybar/module.jsonc" "$WB_DIR/freeinference-module.jsonc"
+        run cp "$SCRIPT_DIR/adapters/waybar/module.jsonc" "$WB_DIR/frinquwi-module.jsonc"
     fi
     if [ "$APPLY_WAYBAR" = 1 ]; then
         apply_waybar_config
     else
-        say "waybar: merge $WB_DIR/freeinference-module.jsonc into your config,"
+        say "waybar: merge $WB_DIR/frinquwi-module.jsonc into your config,"
         say "add custom/freeinference to modules-right (or rerun with --apply-waybar)"
     fi
 }
@@ -256,4 +257,4 @@ if want "$DET_NOCTALIA" noctalia; then
     install_noctalia
 fi
 
-say "done. Import your key via the popup key button or ~/.config/freeinference-quota/.env"
+say "done. Import your key via the popup key button or ~/.config/frinquwi/.env"

@@ -3,7 +3,7 @@
 
 The quota object (remaining/spent/limit/reset) is returned by the
 OpenAI-compatible endpoint in usage.quota on every completion.
-The API key lives in ~/.config/freeinference-quota/.env as
+The API key lives in ~/.config/frinquwi/.env as
 FREEINFERENCE_API_KEY (or FREEINFERENCE). Default mode sends a
 max_tokens=1 request and prints normalized JSON on stdout.
 --store-clipboard mode grabs the clipboard via wl-paste/xclip,
@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 
 ENDPOINT = "https://freeinference.org/v1/chat/completions"
 MODEL = "glm-5.3-flash"
-UA = "freeinference-quota-plasmoid"
+UA = "frinquwi"
 
 
 def home_dir() -> str:
@@ -34,7 +34,7 @@ def home_dir() -> str:
 
 def config_dir() -> str:
     xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home_dir(), ".config")
-    return os.path.join(xdg, "freeinference-quota")
+    return os.path.join(xdg, "frinquwi")
 
 
 def env_path() -> str:
@@ -96,7 +96,7 @@ def store_key(key: str) -> bool:
 
 def state_path() -> str:
     xdg = os.environ.get("XDG_STATE_HOME") or os.path.join(home_dir(), ".local", "state")
-    return os.path.join(xdg, "freeinference-quota", "state.json")
+    return os.path.join(xdg, "frinquwi", "state.json")
 
 
 def load_state():
@@ -181,7 +181,7 @@ def main() -> int:
 
     key = find_key()
     if not key:
-        emit({"ok": False, "error": "no FREEINFERENCE_API_KEY in ~/.config/freeinference-quota/.env (see README)"})
+        emit({"ok": False, "error": "no FREEINFERENCE_API_KEY in ~/.config/frinquwi/.env (see README)"})
         return 2
 
     payload = json.dumps({

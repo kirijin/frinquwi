@@ -2,7 +2,7 @@
  *
  * Panel label shows remaining quota USD; the popup menu shows
  * details. Data comes from the shared core helper installed at
- * ~/.local/share/freeinference-quota/fetch_quota.py:
+ * ~/.local/share/frinquwi/fetch_quota.py:
  *   --cached           read state file, no network (startup)
  *   (no args)          one manual ping, writes state file
  *   --store-clipboard  import API key from clipboard (wl-paste)
@@ -23,7 +23,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 
 const HELPER = GLib.build_filenamev([
-    GLib.get_home_dir(), '.local', 'share', 'freeinference-quota', 'fetch_quota.py',
+    GLib.get_home_dir(), '.local', 'share', 'frinquwi', 'fetch_quota.py',
 ]);
 
 function fmtMoney(v, digits = 2) {
