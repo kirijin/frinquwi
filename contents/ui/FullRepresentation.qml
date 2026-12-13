@@ -91,11 +91,14 @@ Item {
         }
         return sortAlpha(base);
     }
-    readonly property var allTabs: tabIds.concat(["settings"])
+    readonly property var allTabs: tabIds
     property string currentTab: ""
 
     function ensureTab() {
-        if (allTabs.indexOf(currentTab) < 0) {
+        if (currentTab === "settings") {
+            return;
+        }
+        if (tabIds.indexOf(currentTab) < 0) {
             var wanted = (config.popup && config.popup.activeTab) || "";
             currentTab = (wanted === "settings" || tabIds.indexOf(wanted) >= 0)
                 ? wanted : (tabIds.length ? tabIds[0] : "settings");
@@ -252,13 +255,15 @@ Item {
         anchors.margins: Kirigami.Units.smallSpacing * 2
         spacing: Kirigami.Units.smallSpacing
 
-        // ---- tab bar (two-line descending tabs) ----
+        // ---- tab bar (two-line descending tabs, providers only;
+        //      Settings is reachable only via the gear button) ----
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
+            visible: full.tabIds.length > 0
 
             Repeater {
-                model: full.allTabs
+                model: full.tabIds
 
                 Rectangle {
                     id: tabBtn

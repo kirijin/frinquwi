@@ -54,7 +54,7 @@ Compact width is TextMetrics-fixed per provider on the widest probed amount for 
 
 ## Configuration
 
-Presentation settings live in `~/.config/frinquwi/config.json`, separate from your keys in `.env`. The Settings tab in the popup edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
+Presentation settings live in `~/.config/frinquwi/config.json`, separate from your keys in `.env`. The Settings panel, opened by the gear button in the popup footer, edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
 
 ## Ports (experimental)
 
@@ -106,4 +106,4 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 AGPL-3.0-or-later, with the full text in `LICENSE`.
 
-Status: v0.1.31, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.32, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
