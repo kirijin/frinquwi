@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render assets/social-preview.png (1280x640) for GitHub social preview.
 
-Draws the frinquwi gauge (green/amber/red arc, needle, $) plus
+Draws the quwi gauge (green/amber/red arc, needle, $) plus
 title text with Pillow. Upload the PNG manually via repo
 Settings -> General -> Social preview (GitHub has no API for it).
 """
@@ -59,9 +59,9 @@ def main():
     # Title block, right side.
     x = 620
     width = W - x - 48
-    d.text((x, 215), "frinquwi", font=fit_font(d, "frinquwi", 150, width), fill=WHITE, anchor="lm")
-    d.text((x, 325), "FreeInference Quota Widget",
-           font=fit_font(d, "FreeInference Quota Widget", 54, width), fill=MUTED, anchor="lm")
+    d.text((x, 215), "quwi", font=fit_font(d, "quwi", 150, width), fill=WHITE, anchor="lm")
+    d.text((x, 325), "Quota Widget",
+           font=fit_font(d, "Quota Widget", 54, width), fill=MUTED, anchor="lm")
     d.text((x, 410), "KDE Plasma · Quickshell · Waybar",
            font=fit_font(d, "KDE Plasma · Quickshell · Waybar", 38, width), fill=FAINT, anchor="lm")
     d.text((x, 462), "GNOME Shell · Noctalia",

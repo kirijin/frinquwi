@@ -1,27 +1,27 @@
-# frinquwi — FreeInference Quota Widget
+# quwi — Quota Widget
 
-<img src="assets/frinquwi.svg" width="96" alt="frinquwi icon">
+<img src="assets/quwi.svg" width="96" alt="quwi icon">
 
-I built frinquwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a single number, something like `$8.02`. Click it and you get the full picture without leaving the desktop.
+I built quwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a single number, something like `$8.02`. Click it and you get the full picture without leaving the desktop.
 
 For the GitHub share card, upload `assets/social-preview.png` under repo Settings → General → Social preview. Until you do, GitHub generates its own card and ignores the SVG in this repo.
 
 ## Data source
 
-FreeInference includes a `usage.quota` object in every `/v1/chat/completions` response, with remaining, spent, limit, reset time, scope and window. The helper in `contents/code/fetch_quota.py` reads your key from `~/.config/frinquwi/.env` under `FREEINFERENCE_API_KEY`, sends one `max_tokens=1` ping (about $0.000005) and prints normalized JSON. Your key is never printed, and we don't use the dashboard session endpoints because those need a browser cookie rather than an API key.
+FreeInference includes a `usage.quota` object in every `/v1/chat/completions` response, with remaining, spent, limit, reset time, scope and window. The helper in `contents/code/fetch_quota.py` reads your key from `~/.config/quwi/.env` under `FREEINFERENCE_API_KEY`, sends one `max_tokens=1` ping (about $0.000005) and prints normalized JSON. Your key is never printed, and we don't use the dashboard session endpoints because those need a browser cookie rather than an API key.
 
 ## Importing your own API key
 
 No key ships with this repo, so you'll need to bring your own before the widget can talk to FreeInference.
 
 1. Register at https://freeinference.org and open the dashboard's API Keys page. Create a key and you'll get a value starting with `hyi-`.
-2. The easy way is to copy the key, open the popup and click the key button in the bottom-right corner. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, checks it against that provider with a read-only probe, stores it under that provider's variable in `~/.config/frinquwi/.env` (mode 0600) and refreshes. It stores nothing unless a probe succeeds.
+2. The easy way is to copy the key, open the popup and click the key button in the bottom-right corner. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, checks it against that provider with a read-only probe, stores it under that provider's variable in `~/.config/quwi/.env` (mode 0600) and refreshes. It stores nothing unless a probe succeeds.
 3. If you'd rather do it by hand, create the file yourself:
 
    ```sh
-   mkdir -p ~/.config/frinquwi
-   printf 'FREEINFERENCE_API_KEY=hyi-your-key-here\n' > ~/.config/frinquwi/.env
-   chmod 600 ~/.config/frinquwi/.env
+   mkdir -p ~/.config/quwi
+   printf 'FREEINFERENCE_API_KEY=hyi-your-key-here\n' > ~/.config/quwi/.env
+   chmod 600 ~/.config/quwi/.env
    ```
 
    `FREEINFERENCE` works as the variable name too, if you prefer it shorter.
@@ -54,17 +54,17 @@ Compact width is TextMetrics-fixed per provider on the widest probed amount for 
 
 ## Configuration
 
-Presentation settings live in `~/.config/frinquwi/config.json`, separate from your keys in `.env`. The Settings panel, opened by the gear button in the popup footer, edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
+Presentation settings live in `~/.config/quwi/config.json`, separate from your keys in `.env`. The Settings panel, opened by the gear button in the popup footer, edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
 
 ## Ports (experimental)
 
-One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/frinquwi/` by `install.sh`, and per-provider quota records plus samples live in `~/.local/state/frinquwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
+One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/quwi/` by `install.sh`, and per-provider quota records plus samples live in `~/.local/state/quwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
 
 - KDE Plasma is the canonical plasmoid in this repo.
-- Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c frinquwi`, or instantiate `QuotaWidget.qml` inside your own bar layout if Quickshell already runs as your shell.
+- Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c quwi`, or instantiate `QuotaWidget.qml` inside your own bar layout if Quickshell already runs as your shell.
 - Waybar (which covers Hyprland, Niri and other wlroots bars) uses the custom module in `adapters/waybar/`. Clicking it refreshes with one ping, the tooltip shows the details, and the installer writes an example snippet for you. Passing `--apply-waybar` merges strict-JSON configs automatically and keeps a backup first.
-- GNOME Shell has an extension in `adapters/gnome/` with a panel label and popup menu written in GJS. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable frinquwi@kirijin`.
-- Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text, a details tooltip, click to refresh and right-click to import your key. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/frinquwi`, and add the `kirijin/frinquwi:quota` widget to a bar.
+- GNOME Shell has an extension in `adapters/gnome/` with a panel label and popup menu written in GJS. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable quwi@kirijin`.
+- Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text, a details tooltip, click to refresh and right-click to import your key. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/quwi`, and add the `kirijin/quwi:quota` widget to a bar.
 
 The universal installer probes your running shell first, then falls back to session variables and installed binaries. A dry run shows you the plan without writing anything:
 
@@ -78,7 +78,7 @@ The universal installer probes your running shell first, then falls back to sess
 The one-liner detects your shell and installs the matching adapter:
 
 ```sh
-curl -fsSL https://frinquwi.cache-node.online | sh
+curl -fsSL https://quwi.cache-node.online | sh
 ```
 
 Options pass through after `--`, for example `| sh -s -- --dry-run` to preview. From a cloned repo root, the KDE install is two commands:
@@ -90,7 +90,7 @@ kpackagetool6 -t Plasma/Applet -i .
 kpackagetool6 -t Plasma/Applet -u .
 ```
 
-After that, add "FreeInference Quota Widget" from the widget picker and you're done.
+After that, add "quwi — Quota Widget" from the widget picker and you're done.
 
 ## Verify helper alone
 
@@ -106,4 +106,4 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 AGPL-3.0-or-later, with the full text in `LICENSE`.
 
-Status: v0.1.35, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.2.0, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

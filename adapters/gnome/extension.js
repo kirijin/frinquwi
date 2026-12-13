@@ -1,8 +1,8 @@
-/* FreeInference Quota — GNOME Shell extension.
+/* quwi — GNOME Shell extension.
  *
  * Panel label shows remaining quota USD; the popup menu shows
  * details. Data comes from the shared core helper installed at
- * ~/.local/share/frinquwi/fetch_quota.py:
+ * ~/.local/share/quwi/fetch_quota.py:
  *   --cached           read state file, no network (startup)
  *   (no args)          one manual ping, writes state file
  *   --store-clipboard  import API key from clipboard (wl-paste)
@@ -23,7 +23,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 
 const HELPER = GLib.build_filenamev([
-    GLib.get_home_dir(), '.local', 'share', 'frinquwi', 'fetch_quota.py',
+    GLib.get_home_dir(), '.local', 'share', 'quwi', 'fetch_quota.py',
 ]);
 
 function fmtMoney(v, digits = 2) {
@@ -45,9 +45,9 @@ function sparkline(samples, limit) {
     return out;
 }
 
-class FreeInferenceIndicator extends PanelMenu.Button {
+class QuwiIndicator extends PanelMenu.Button {
     constructor() {
-        super(0.0, 'FreeInference Quota');
+        super(0.0, 'quwi');
 
         this._state = null;
         this._loading = false;
@@ -244,9 +244,9 @@ class FreeInferenceIndicator extends PanelMenu.Button {
     }
 }
 
-export default class FreeInferenceQuotaExtension extends Extension {
+export default class QuwiExtension extends Extension {
     enable() {
-        this._indicator = new FreeInferenceIndicator();
+        this._indicator = new QuwiIndicator();
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 

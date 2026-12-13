@@ -1,16 +1,16 @@
 {
     "KPackageStructure": "Plasma/Applet",
     "KPlugin": {
-        "Id": "freeinferencequota",
-        "Name": "FreeInference Quota Widget",
-        "Description": "Daily FreeInference quota remaining ($). Panel shows only the number; click for details. Manual refresh only; API key imported via popup key button.",
+        "Id": "quwi",
+        "Name": "quwi — Quota Widget",
+        "Description": "Remaining provider quotas on the panel; click for details. Manual refresh only; API keys imported via popup.",
         "Category": "System Information",
-        "Icon": "frinquwi",
+        "Icon": "quwi",
         "Authors": [
             { "Name": "Pavel" }
         ],
         "License": "AGPL-3.0-or-later",
-        "Version": "0.1.35"
+        "Version": "0.2.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainCategory": "Miscellaneous"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Waybar custom-module backend for FreeInference Quota.
+"""Waybar custom-module backend for quwi.
 
 Reads the shared core state file (written on every manual
 refresh) and prints one Waybar JSON line. Never touches the

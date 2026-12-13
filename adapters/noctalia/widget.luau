@@ -1,15 +1,15 @@
--- FreeInference Quota bar widget for Noctalia.
+-- quwi — Quota Widget bar widget for Noctalia.
 --
 -- Data comes from the shared core helper installed at
--- ~/.local/share/frinquwi/fetch_quota.py, which
+-- ~/.local/share/quwi/fetch_quota.py, which
 -- also owns the state file read below. update() only re-reads
 -- cached state (no network); onClick runs one manual ping;
 -- onRightClick imports the API key from the clipboard via
 -- the helper's --store-clipboard mode (wl-paste/xclip),
 -- then refreshes once.
 
-local HELPER = noctalia.expandPath("~/.local/share/frinquwi/fetch_quota.py")
-local STATE_PATH = noctalia.expandPath("~/.local/state/frinquwi/state.json")
+local HELPER = noctalia.expandPath("~/.local/share/quwi/fetch_quota.py")
+local STATE_PATH = noctalia.expandPath("~/.local/state/quwi/state.json")
 
 local state = nil
 local loading = false
@@ -118,7 +118,7 @@ local function refresh()
         loading = false
         if result.exitCode ~= 0 then
             local msg = result.stderr ~= "" and result.stderr or "Quota fetch failed"
-            noctalia.notifyError("FreeInference Quota", msg)
+            noctalia.notifyError("quwi", msg)
             return
         end
         local decoded = noctalia.json.decode(result.stdout or "")
@@ -139,7 +139,7 @@ local function importKey()
         if result.exitCode == 0 then
             refresh()
         else
-            noctalia.notifyError("FreeInference Quota", "Key import failed")
+            noctalia.notifyError("quwi", "Key import failed")
         end
     end)
 end

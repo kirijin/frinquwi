@@ -4,10 +4,10 @@
 // (one ping); the bar re-reads cached state on signal 8 and
 // every 60s interval without touching the network.
 "custom/freeinference": {
-    "exec": "python3 $HOME/.local/share/frinquwi/waybar.py",
+    "exec": "python3 $HOME/.local/share/quwi/waybar.py",
     "interval": 60,
     "return-type": "json",
     "signal": 8,
-    "on-click": "python3 $HOME/.local/share/frinquwi/fetch_quota.py >/dev/null; pkill -RTMIN+8 waybar",
+    "on-click": "python3 $HOME/.local/share/quwi/fetch_quota.py >/dev/null; pkill -RTMIN+8 waybar",
     "tooltip": true
 }

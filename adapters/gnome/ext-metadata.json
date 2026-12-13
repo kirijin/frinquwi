@@ -1,7 +1,7 @@
 {
-    "uuid": "frinquwi@kirijin",
-    "name": "FreeInference Quota Widget",
-    "description": "Remaining daily FreeInference quota (USD) in the top bar; popup details, manual refresh only, clipboard API-key import.",
+    "uuid": "quwi@kirijin",
+    "name": "quwi — Quota Widget",
+    "description": "Remaining provider quotas in the top bar; popup details, manual refresh only, clipboard API-key import.",
     "shell-version": ["45", "46", "47", "48", "49", "50"],
-    "url": "https://github.com/kirijin/frinquwi"
+    "url": "https://github.com/kirijin/quwi"
 }

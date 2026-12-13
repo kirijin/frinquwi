@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""frinquwi shared core: multi-provider quota fetching.
+"""quwi shared core: multi-provider quota fetching.
 
 One registry of providers, each with an endpoint(s) that yields a
 normalized quota record. Default mode refreshes every configured
-provider (key present in ~/.config/frinquwi/.env) and writes the
-state file at ~/.local/state/frinquwi/state.json. --cached reads
+provider (key present in ~/.config/quwi/.env) and writes the
+state file at ~/.local/state/quwi/state.json. --cached reads
 that file without touching the network. --store-clipboard imports
 a key from the clipboard: with --provider it is targeted, without
 it the provider is auto-detected by format/context scoring plus
@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-UA = "frinquwi"
+UA = "quwi"
 STATE_VERSION = 2
 
 # Provider registry. kind: "ping" (quota rides a completion),
@@ -130,7 +130,7 @@ def home_dir() -> str:
 
 def config_dir() -> str:
     xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home_dir(), ".config")
-    return os.path.join(xdg, "frinquwi")
+    return os.path.join(xdg, "quwi")
 
 
 def env_path() -> str:
@@ -143,7 +143,7 @@ def config_path() -> str:
 
 def state_path() -> str:
     xdg = os.environ.get("XDG_STATE_HOME") or os.path.join(home_dir(), ".local", "state")
-    return os.path.join(xdg, "frinquwi", "state.json")
+    return os.path.join(xdg, "quwi", "state.json")
 
 
 def _float_or_none(value: object):

@@ -1,11 +1,11 @@
 #!/bin/sh
-# FreeInference Quota — universal installer.
+# quwi — Quota Widget universal installer.
 #
 # Probes the running session (processes first, then session env,
 # then installed binaries) and installs the shared core helper
 # plus the adapter for your shell/compositor:
 #   KDE Plasma   -> plasmoid package (kpackagetool6)
-#   Quickshell   -> named profile ~/.config/quickshell/frinquwi
+#   Quickshell   -> named profile ~/.config/quickshell/quwi
 #   Waybar       -> custom module (covers Hyprland, Niri, wlroots bars)
 #   GNOME Shell  -> extension ~/.local/share/gnome-shell/extensions/...
 #   Noctalia     -> plugin ~/.local/share/noctalia/plugins/kirijin/...
@@ -16,8 +16,8 @@
 set -eu
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd -P)
-CORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/frinquwi"
-QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/frinquwi"
+CORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/quwi"
+QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quwi"
 WB_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/waybar"
 DRY_RUN=0
 ONLY=""
@@ -79,19 +79,19 @@ want() {
 }
 
 # --- bootstrap (curl | sh) ---------------------------------------------
-# When piped from https://frinquwi.cache-node.online the script has no
+# When piped from https://quwi.cache-node.online the script has no
 # repo around it. Fetch the tarball (codeload serves main live, unlike
 # the raw CDN) and point SCRIPT_DIR at the extraction.
 if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
-    has curl || { echo "error: curl is required to bootstrap frinquwi" >&2; exit 1; }
-    has tar || { echo "error: tar is required to bootstrap frinquwi" >&2; exit 1; }
+    has curl || { echo "error: curl is required to bootstrap quwi" >&2; exit 1; }
+    has tar || { echo "error: tar is required to bootstrap quwi" >&2; exit 1; }
     BOOTSTRAP_TMP=$(mktemp -d)
     trap 'rm -rf "$BOOTSTRAP_TMP"' 0 INT TERM
-    FQ_TARBALL="${FRINQWI_TARBALL:-https://github.com/kirijin/frinquwi/archive/refs/heads/main.tar.gz}"
-    say "downloading frinquwi from $FQ_TARBALL"
+    FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/heads/main.tar.gz}"
+    say "downloading quwi from $FQ_TARBALL"
     curl -fsSL "$FQ_TARBALL" -o "$BOOTSTRAP_TMP/repo.tar.gz"
     tar -xzf "$BOOTSTRAP_TMP/repo.tar.gz" -C "$BOOTSTRAP_TMP"
-    SCRIPT_DIR="$BOOTSTRAP_TMP/frinquwi-main"
+    SCRIPT_DIR="$BOOTSTRAP_TMP/quwi-main"
 fi
 
 # --- probe -------------------------------------------------------------
@@ -133,12 +133,12 @@ fi
 
 # --- shared core -------------------------------------------------------
 install_core() {
-    run mkdir -p "$CORE_DIR" "${XDG_CONFIG_HOME:-$HOME/.config}/frinquwi" "$HOME/.local/share/icons/hicolor/scalable/apps"
+    run mkdir -p "$CORE_DIR" "${XDG_CONFIG_HOME:-$HOME/.config}/quwi" "$HOME/.local/share/icons/hicolor/scalable/apps"
     run cp "$SCRIPT_DIR/contents/code/fetch_quota.py" "$CORE_DIR/fetch_quota.py"
-    run cp "$SCRIPT_DIR/assets/frinquwi.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/frinquwi.svg"
+    run cp "$SCRIPT_DIR/assets/quwi.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/quwi.svg"
     run chmod +x "$CORE_DIR/fetch_quota.py"
     say "core target: $CORE_DIR/fetch_quota.py"
-    say "put your key at ~/.config/frinquwi/.env (see README)"
+    say "put your key at ~/.config/quwi/.env (see README)"
 }
 
 # --- KDE Plasma ----------------------------------------------------------
@@ -166,28 +166,28 @@ install_quickshell() {
         say "Quickshell is already running as a shell: import QuotaWidget.qml"
         say "into your own bar instead of starting a second profile."
     else
-        say "run it with: quickshell -c frinquwi"
+        say "run it with: quickshell -c quwi"
     fi
 }
 
 # --- GNOME Shell -----------------------------------------------------------
 install_gnome() {
-    dest="$HOME/.local/share/gnome-shell/extensions/frinquwi@kirijin"
+    dest="$HOME/.local/share/gnome-shell/extensions/quwi@kirijin"
     run mkdir -p "$dest"
     run cp "$SCRIPT_DIR/adapters/gnome/ext-metadata.json" "$SCRIPT_DIR/adapters/gnome/extension.js" "$SCRIPT_DIR/adapters/gnome/stylesheet.css" "$dest/"
     run mv "$dest/ext-metadata.json" "$dest/metadata.json"
     say "GNOME extension target: $dest"
     say "enable after restarting GNOME Shell (logout on Wayland):"
-    say "  gnome-extensions enable frinquwi@kirijin"
+    say "  gnome-extensions enable quwi@kirijin"
 }
 
 install_noctalia() {
-    dest="$HOME/.local/share/noctalia/plugins/kirijin/frinquwi"
+    dest="$HOME/.local/share/noctalia/plugins/kirijin/quwi"
     run mkdir -p "$dest"
     run cp "$SCRIPT_DIR/adapters/noctalia/plugin.toml" "$SCRIPT_DIR/adapters/noctalia/widget.luau" "$dest/"
     say "Noctalia plugin target: $dest"
-    say "enable with: noctalia msg plugins enable kirijin/frinquwi"
-    say "then add widget type kirijin/frinquwi:quota to a bar"
+    say "enable with: noctalia msg plugins enable kirijin/quwi"
+    say "then add widget type kirijin/quwi:quota to a bar"
 }
 
 # --- Waybar --------------------------------------------------------------
@@ -237,15 +237,15 @@ PY
 install_waybar() {
     run mkdir -p "$CORE_DIR" "$WB_DIR"
     run cp "$SCRIPT_DIR/adapters/waybar/freeinference_bar.py" "$CORE_DIR/waybar.py"
-    if [ -e "$WB_DIR/frinquwi-module.jsonc" ]; then
-        say "waybar snippet already exists: $WB_DIR/frinquwi-module.jsonc"
+    if [ -e "$WB_DIR/quwi-module.jsonc" ]; then
+        say "waybar snippet already exists: $WB_DIR/quwi-module.jsonc"
     else
-        run cp "$SCRIPT_DIR/adapters/waybar/module.jsonc" "$WB_DIR/frinquwi-module.jsonc"
+        run cp "$SCRIPT_DIR/adapters/waybar/module.jsonc" "$WB_DIR/quwi-module.jsonc"
     fi
     if [ "$APPLY_WAYBAR" = 1 ]; then
         apply_waybar_config
     else
-        say "waybar: merge $WB_DIR/frinquwi-module.jsonc into your config,"
+        say "waybar: merge $WB_DIR/quwi-module.jsonc into your config,"
         say "add custom/freeinference to modules-right (or rerun with --apply-waybar)"
     fi
 }
@@ -273,4 +273,4 @@ if want "$DET_NOCTALIA" noctalia; then
     install_noctalia
 fi
 
-say "done. Import your key via the popup key button or ~/.config/frinquwi/.env"
+say "done. Import your key via the popup key button or ~/.config/quwi/.env"
