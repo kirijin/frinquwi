@@ -88,8 +88,16 @@ read it without network and only ping on manual Refresh.
   `adapters/waybar/`: click refreshes (one ping), tooltip
   shows details. The installer writes an example snippet;
   `--apply-waybar` merges strict-JSON configs with backup.
-- **GNOME Shell / Noctalia** — detected by the installer;
-  adapters not shipped yet.
+- **GNOME Shell** — extension in `adapters/gnome/`:
+  panel label + popup menu (GJS). Install via
+  `./install.sh --only gnome`, restart GNOME Shell,
+  then `gnome-extensions enable freeinference-quota@kirijin`.
+- **Noctalia** — Luau plugin in `adapters/noctalia/`:
+  bar text + tooltip details, click refreshes,
+  right-click imports the key. Install via
+  `./install.sh --only noctalia`, enable with
+  `noctalia msg plugins enable kirijin/freeinference-quota`,
+  add widget `kirijin/freeinference-quota:quota`.
 
 Universal installer (probes the running shell first):
 
@@ -117,6 +125,6 @@ python3 contents/code/fetch_quota.py
 
 Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
 
-Status: v0.1.24, built 2026-12-12, live-verified on the panel
+Status: v0.1.25, built 2026-12-12, live-verified on the panel
 by the user (compact sizing, popup, countdown). Errors, if any:
 `journalctl --user -u plasma-plasmashell.service -f -o cat`

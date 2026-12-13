@@ -7,7 +7,8 @@
 #   KDE Plasma   -> plasmoid package (kpackagetool6)
 #   Quickshell   -> named profile ~/.config/quickshell/freeinference-quota
 #   Waybar       -> custom module (covers Hyprland, Niri, wlroots bars)
-#   GNOME/Noctalia -> detected; adapters not shipped in this release yet
+#   GNOME Shell  -> extension ~/.local/share/gnome-shell/extensions/...
+#   Noctalia     -> plugin ~/.local/share/noctalia/plugins/kirijin/...
 #
 # Nothing here overwrites your whole shell config: Waybar gets an
 # example snippet file, merged automatically only with
@@ -152,6 +153,26 @@ install_quickshell() {
     fi
 }
 
+# --- GNOME Shell -----------------------------------------------------------
+install_gnome() {
+    dest="$HOME/.local/share/gnome-shell/extensions/freeinference-quota@kirijin"
+    run mkdir -p "$dest"
+    run cp "$SCRIPT_DIR/adapters/gnome/ext-metadata.json" "$SCRIPT_DIR/adapters/gnome/extension.js" "$SCRIPT_DIR/adapters/gnome/stylesheet.css" "$dest/"
+    run mv "$dest/ext-metadata.json" "$dest/metadata.json"
+    say "GNOME extension target: $dest"
+    say "enable after restarting GNOME Shell (logout on Wayland):"
+    say "  gnome-extensions enable freeinference-quota@kirijin"
+}
+
+install_noctalia() {
+    dest="$HOME/.local/share/noctalia/plugins/kirijin/freeinference-quota"
+    run mkdir -p "$dest"
+    run cp "$SCRIPT_DIR/adapters/noctalia/plugin.toml" "$SCRIPT_DIR/adapters/noctalia/widget.luau" "$dest/"
+    say "Noctalia plugin target: $dest"
+    say "enable with: noctalia msg plugins enable kirijin/freeinference-quota"
+    say "then add widget type kirijin/freeinference-quota:quota to a bar"
+}
+
 # --- Waybar --------------------------------------------------------------
 apply_waybar_config() {
     cfg="$WB_DIR/config.json"
@@ -227,12 +248,12 @@ if want "$DET_WAYBAR" waybar; then
     install_waybar
 fi
 
-if [ "$DET_GNOME" = 1 ] && want 1 gnome; then
-    say "GNOME Shell detected: adapter not shipped in this release yet (see README Ports)"
+if want "$DET_GNOME" gnome; then
+    install_gnome
 fi
 
-if [ "$DET_NOCTALIA" = 1 ] && want 1 noctalia; then
-    say "Noctalia detected: adapter not shipped in this release yet (see README Ports)"
+if want "$DET_NOCTALIA" noctalia; then
+    install_noctalia
 fi
 
 say "done. Import your key via the popup key button or ~/.config/freeinference-quota/.env"

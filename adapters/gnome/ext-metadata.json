@@ -1,0 +1,7 @@
+{
+    "uuid": "freeinference-quota@kirijin",
+    "name": "FreeInference Quota",
+    "description": "Remaining daily FreeInference quota (USD) in the top bar; popup details, manual refresh only, clipboard API-key import.",
+    "shell-version": ["45", "46", "47", "48", "49", "50"],
+    "url": "https://github.com/kirijin/freeinference-quota-plasmoid"
+}

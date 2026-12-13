@@ -1,0 +1,13 @@
+id = "kirijin/freeinference-quota"
+name = "FreeInference Quota"
+version = "0.1.25"
+plugin_api = 24
+author = "kirijin"
+license = "GPL-3.0-or-later"
+description = "Remaining FreeInference daily quota (USD) on the bar; click refreshes, right-click imports the API key from the clipboard."
+icon = "gauge"
+tags = ["quota", "freeinference", "money"]
+
+[[widget]]
+id = "quota"
+entry = "widget.luau"

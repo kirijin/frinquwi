@@ -11,6 +11,11 @@ jobs:
       - name: Python syntax
         run: python3 -m py_compile contents/code/fetch_quota.py adapters/waybar/freeinference_bar.py
 
+      - name: GNOME extension syntax
+        run: |
+          cp adapters/gnome/extension.js /tmp/extension.mjs
+          node --check /tmp/extension.mjs
+
       - name: Metadata and config parse
         run: |
           # Own-repo config only (trusted input, parsed in CI).

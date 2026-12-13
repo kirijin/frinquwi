@@ -1,0 +1,12 @@
+.fiq-panel-label {
+    font-weight: bold;
+}
+
+.fiq-header {
+    font-weight: bold;
+    font-size: 1.3em;
+}
+
+.fiq-error {
+    color: #d64541;
+}
