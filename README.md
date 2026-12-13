@@ -4,6 +4,8 @@
 
 I built frinquwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a single number, something like `$8.02`. Click it and you get the full picture without leaving the desktop.
 
+For the GitHub share card, upload `assets/social-preview.png` under repo Settings → General → Social preview. Until you do, GitHub generates its own card and ignores the SVG in this repo.
+
 ## Data source
 
 FreeInference includes a `usage.quota` object in every `/v1/chat/completions` response, with remaining, spent, limit, reset time, scope and window. The helper in `contents/code/fetch_quota.py` reads your key from `~/.config/frinquwi/.env` under `FREEINFERENCE_API_KEY`, sends one `max_tokens=1` ping (about $0.000005) and prints normalized JSON. Your key is never printed, and we don't use the dashboard session endpoints because those need a browser cookie rather than an API key.
@@ -99,4 +101,4 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 AGPL-3.0-or-later. See `LICENSE` for the full text.
 
-Status: v0.1.28, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.29, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
