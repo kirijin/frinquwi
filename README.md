@@ -91,6 +91,6 @@ python3 contents/code/fetch_quota.py
 
 Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
 
-Status: v0.1.22, built 2026-12-12, live-verified on the panel
+Status: v0.1.23, built 2026-12-12, live-verified on the panel
 by the user (compact sizing, popup, countdown). Errors, if any:
 `journalctl --user -u plasma-plasmashell.service -f -o cat`

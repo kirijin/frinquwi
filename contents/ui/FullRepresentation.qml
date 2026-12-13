@@ -103,7 +103,7 @@ Item {
             }
 
             Text {
-                text: fraction >= 0 ? Math.round(fraction * 100) + "% left" : ""
+                text: fraction >= 0 ? (fraction * 100).toFixed(2) + "% left" : ""
                 color: full.accentColor
                 font.pixelSize: ((Kirigami.Units.fontSize * 3) / 2) | 0
                 font.bold: true
