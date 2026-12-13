@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Python syntax
-        run: python3 -m py_compile contents/code/fetch_quota.py
+        run: python3 -m py_compile contents/code/fetch_quota.py adapters/waybar/freeinference_bar.py
 
       - name: Metadata and config parse
         run: |
@@ -18,15 +18,15 @@ jobs:
 
       - name: Forbidden patterns (regression guards)
         run: |
-          ! grep -rnE 'PlasmaCore\.DataSource|Kirigami\.Label|Kirigami\.Separator|fontSizeH1|fontSizeLarge|iconSizeSmall|property int nowMs|Plasmoid\.toolTip|key-enter-symbolic|GLM_API_KEY|api\.md|Downloads|40\.00' contents README.md metadata.json
-          ! grep -rnE '\bfrs\b|hermes' contents README.md metadata.json .gitignore
+          ! grep -rnE 'PlasmaCore\.DataSource|Kirigami\.Label|Kirigami\.Separator|fontSizeH1|fontSizeLarge|iconSizeSmall|property int nowMs|Plasmoid\.toolTip|key-enter-symbolic|GLM_API_KEY|api\.md|Downloads|40\.00' contents adapters README.md metadata.json install.sh
+          ! grep -rnE '\bfrs\b|hermes' contents adapters README.md metadata.json install.sh .gitignore
           ! grep -rnE 'hyi-[A-Za-z0-9_-]{15,}' . --exclude-dir=.git --exclude=verify.yml
 
       - name: Helper store/find roundtrip (temp XDG)
         run: |
           export XDG_CONFIG_HOME="$(mktemp -d)"
           python3 - <<'PY'
-          import importlib.util, os, stat
+          import importlib.util, json, os, stat, subprocess, sys
           spec = importlib.util.spec_from_file_location("fq", "contents/code/fetch_quota.py")
           fq = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(fq)
@@ -36,5 +36,10 @@ jobs:
           assert fq.find_key() == "hyi-testfakevalue1234567890"
           assert fq.store_key("nope") is False
           assert fq.find_key() == "hyi-testfakevalue1234567890"
+          state = {"ok": True, "remaining_usd": 1.5, "spent_usd": 38.5, "quota_usd": 40.0, "reset_at": "2030-01-01T00:00:00+00:00", "scope": "account", "window": "day", "cost_usd": 4.9e-06, "total_tokens": 14, "prompt_tokens": 13, "completion_tokens": 1, "model": "m", "fetched_at": "2030-01-01T00:00:00+00:00", "samples": []}
+          assert fq.save_state(state)
+          assert fq.load_state()["remaining_usd"] == 1.5
+          out = subprocess.run([sys.executable, "contents/code/fetch_quota.py", "--cached"], capture_output=True, text=True)
+          assert json.loads(out.stdout)["cached"] is True
           print("roundtrip ok")
           PY

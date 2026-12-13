@@ -72,6 +72,32 @@ before the first probe) plus 1x theme spacing total.
 - Key button (bottom-right): import API key from clipboard
 - Errors inline; stale value stays visible on failure
 
+## Ports (experimental)
+
+Shared core: `contents/code/fetch_quota.py`, installed to
+`~/.local/share/freeinference-quota/` by `install.sh`.
+State (last quota + samples) lives in
+`~/.local/state/freeinference-quota/state.json`; adapters
+read it without network and only ping on manual Refresh.
+
+- **KDE Plasma** — the plasmoid in this repo (canonical).
+- **Quickshell** — profile in `adapters/quickshell/`:
+  `quickshell -c freeinference-quota`, or instantiate
+  `QuotaWidget.qml` in your own bar layout.
+- **Waybar (Hyprland/Niri/wlroots)** — custom module in
+  `adapters/waybar/`: click refreshes (one ping), tooltip
+  shows details. The installer writes an example snippet;
+  `--apply-waybar` merges strict-JSON configs with backup.
+- **GNOME Shell / Noctalia** — detected by the installer;
+  adapters not shipped yet.
+
+Universal installer (probes the running shell first):
+
+```sh
+./install.sh --dry-run   # probe only, writes nothing
+./install.sh             # install core + detected adapters
+```
+
 ## Install
 
 ```sh
@@ -91,6 +117,6 @@ python3 contents/code/fetch_quota.py
 
 Prints one JSON line; `ok:true` + `remaining_usd` means healthy.
 
-Status: v0.1.23, built 2026-12-12, live-verified on the panel
+Status: v0.1.24, built 2026-12-12, live-verified on the panel
 by the user (compact sizing, popup, countdown). Errors, if any:
 `journalctl --user -u plasma-plasmashell.service -f -o cat`

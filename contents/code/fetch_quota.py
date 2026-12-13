@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -93,6 +94,44 @@ def store_key(key: str) -> bool:
     return True
 
 
+def state_path() -> str:
+    xdg = os.environ.get("XDG_STATE_HOME") or os.path.join(home_dir(), ".local", "state")
+    return os.path.join(xdg, "freeinference-quota", "state.json")
+
+
+def load_state():
+    try:
+        with open(state_path(), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if _float_or_none(data.get("remaining_usd")) is None:
+        return None
+    return data
+
+
+def save_state(state: dict) -> bool:
+    path = state_path()
+    cfg = os.path.dirname(path)
+    tmp = ""
+    try:
+        os.makedirs(cfg, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=cfg, prefix=".state.tmp.")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(state, fh)
+        os.replace(tmp, path)
+    except OSError:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+    return True
+
+
 def _float_or_none(value: object):
     if isinstance(value, bool):
         return None
@@ -129,6 +168,16 @@ def main() -> int:
             return 0
         emit({"ok": False, "error": "no valid hyi- API key found in clipboard"})
         return 2
+
+    if "--cached" in sys.argv[1:]:
+        state = load_state()
+        if state is None:
+            emit({"ok": False, "error": "no cached quota yet; press Refresh"})
+            return 2
+        state["ok"] = True
+        state["cached"] = True
+        emit(state)
+        return 0
 
     key = find_key()
     if not key:
@@ -183,7 +232,7 @@ def main() -> int:
         emit({"ok": False, "error": "response carried no usable usage.quota object"})
         return 6
 
-    emit({
+    result = {
         "ok": True,
         "remaining_usd": remaining,
         "spent_usd": _num_or(quota.get("spent_usd")),
@@ -197,7 +246,31 @@ def main() -> int:
         "completion_tokens": _int_or(usage.get("completion_tokens")),
         "model": str(data.get("model", MODEL)),
         "fetched_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    prev = load_state() or {}
+    samples = []
+    prev_samples = prev.get("samples") if isinstance(prev.get("samples"), list) else []
+    for s in prev_samples:
+        if isinstance(s, dict):
+            r = _float_or_none(s.get("r"))
+            if r is not None and r >= 0:
+                samples.append({
+                    "t": _int_or(s.get("t"), 0),
+                    "r": r,
+                    "l": _num_or(s.get("l"), 0.0),
+                    "x": str(s.get("x", "")),
+                })
+    samples.append({
+        "t": int(time.time() * 1000),
+        "r": remaining,
+        "l": _num_or(quota.get("quota_usd"), result["quota_usd"]),
+        "x": result["reset_at"],
     })
+    result["samples"] = samples[-48:]
+    result["cached"] = False
+    save_state(result)
+    emit(result)
     return 0
 
 
