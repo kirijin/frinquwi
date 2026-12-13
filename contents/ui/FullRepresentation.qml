@@ -90,7 +90,6 @@ Item {
         }
         return sortAlpha(base);
     }
-    readonly property var allTabs: tabIds
     property string currentTab: ""
     property string tabBeforeSettings: ""
 
@@ -105,7 +104,7 @@ Item {
         }
     }
 
-    onAllTabsChanged: ensureTab()
+    onTabIdsChanged: ensureTab()
     Component.onCompleted: ensureTab()
 
     readonly property var currentRecord: providers[currentTab] || null
@@ -499,7 +498,7 @@ Item {
                     Layout.fillWidth: true
                     text: (full.currentRecord && full.currentRecord.ok === false)
                         ? String(full.currentRecord.error || "unavailable") : full.errorText
-                    color: "#d64541"
+                    color: Kirigami.Theme.negativeTextColor
                     wrapMode: Text.Wrap
                     visible: text.length > 0
                 }
@@ -551,6 +550,7 @@ Item {
 
                             PlasmaComponents.CheckBox {
                                 checked: full.panelTicked(parent.parent.prov.id)
+                                Accessible.name: parent.parent.prov.label
                                 enabled: parent.parent.isConfigured
                                 onToggled: full.togglePanel(parent.parent.prov.id, checked)
                             }
@@ -573,6 +573,10 @@ Item {
 
                             PlasmaComponents.Button {
                                 text: "!"
+                                Accessible.name: i18n("Get an API key for %1", parent.parent.prov.label)
+                                ToolTip.delay: Kirigami.Units.toolTipDelay
+                                ToolTip.visible: hovered && ToolTip.text.length > 0
+                                ToolTip.text: i18n("Get an API key for %1", parent.parent.prov.label)
                                 onClicked: Qt.openUrlExternally(parent.parent.prov.url)
                             }
 
@@ -612,13 +616,17 @@ Item {
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {
-                        model: ["auto", "always", "never"]
+                        model: [
+                            { "value": "auto", "label": i18n("Auto") },
+                            { "value": "always", "label": i18n("Always") },
+                            { "value": "never", "label": i18n("Never") }
+                        ]
 
                         PlasmaComponents.Button {
-                            text: modelData
+                            text: modelData.label
                             checkable: true
-                            checked: full.slugMode() === modelData
-                            onClicked: full.slugModeChanged(modelData)
+                            checked: full.slugMode() === modelData.value
+                            onClicked: full.slugModeChanged(modelData.value)
                         }
                     }
                 }
@@ -668,11 +676,19 @@ Item {
 
                             PlasmaComponents.Button {
                                 text: "↑"
+                                Accessible.name: i18n("Move up")
+                                ToolTip.delay: Kirigami.Units.toolTipDelay
+                                ToolTip.visible: hovered && ToolTip.text.length > 0
+                                ToolTip.text: i18n("Move up")
                                 onClicked: full.moveInOrder(pid, -1)
                             }
 
                             PlasmaComponents.Button {
                                 text: "↓"
+                                Accessible.name: i18n("Move down")
+                                ToolTip.delay: Kirigami.Units.toolTipDelay
+                                ToolTip.visible: hovered && ToolTip.text.length > 0
+                                ToolTip.text: i18n("Move down")
                                 onClicked: full.moveInOrder(pid, 1)
                             }
                         }
@@ -743,6 +759,10 @@ Item {
             PlasmaComponents.Button {
                 icon.name: "configure-symbolic"
                 text: ""
+                Accessible.name: i18n("Settings")
+                ToolTip.delay: Kirigami.Units.toolTipDelay
+                ToolTip.visible: hovered && ToolTip.text.length > 0
+                ToolTip.text: i18n("Settings")
                 onClicked: {
                     if (full.currentTab === "settings") {
                         full.currentTab = (full.tabBeforeSettings && full.tabIds.indexOf(full.tabBeforeSettings) >= 0)

@@ -45,10 +45,6 @@ PlasmoidItem {
     }
     readonly property string primaryId: panelProviderIds.length ? panelProviderIds[0]
         : (configured.length ? configured[0] : "freeinference")
-    readonly property var primaryRecord: providers[primaryId] || null
-    readonly property real fraction: (limit > 0 && remaining >= 0) ? Math.min(1, Math.max(0, remaining / limit)) : -1
-    readonly property string accentColor: fraction < 0 ? "#808080" : (fraction < 0.20 ? "#d64541" : (fraction < 0.50 ? "#d99a26" : "#3da35d"))
-
     readonly property string numericFont: {
         var p = (config.font && config.font.family) || "auto";
         if (p === "blexmono") return "BlexMono Nerd Font Mono";
