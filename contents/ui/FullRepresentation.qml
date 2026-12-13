@@ -158,10 +158,10 @@ Item {
     function spentText(rec) {
         if (!rec || rec.ok === false) return "$--";
         if (rec.unit === "requests" || rec.unit === "tokens") {
-            var suffix = rec.unit === "requests" ? " req" : " tok";
             var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
                 ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
-            return used >= 0 ? compactNum(used) + suffix : "$--";
+            if (used < 0) return "$--";
+            return rec.unit === "requests" ? compactNum(used) + " req" : "Ŧ" + compactNum(used);
         }
         return fmtMoney(rec.spent_usd, 4);
     }
@@ -181,7 +181,7 @@ Item {
         } else if (rec.unit === "requests") {
             base = compactNum(rec.primary_remaining) + " req";
         } else if (rec.unit === "tokens") {
-            base = compactNum(rec.primary_remaining) + " tok";
+            base = "Ŧ" + compactNum(rec.primary_remaining);
         } else {
             base = fmtMoney(rec.remaining_usd, 4);
         }
@@ -204,7 +204,8 @@ Item {
         var rec = providers[id] || null;
         if (!rec) return "$--";
         if (rec.ok === false) return "unavailable";
-        if (rec.unit === "requests" || rec.unit === "tokens") return compactNum(rec.primary_remaining);
+        if (rec.unit === "tokens") return "Ŧ" + compactNum(rec.primary_remaining);
+        if (rec.unit === "requests") return compactNum(rec.primary_remaining);
         var amt = Number(rec.remaining_usd);
         if (!isFinite(amt) || amt < 0) return "$--";
         var base = "$" + Math.floor(amt);
@@ -228,7 +229,7 @@ Item {
     function fmtAmount(rec, v) {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
-        if (rec.unit === "tokens") return compactNum(v) + " tok";
+        if (rec.unit === "tokens") return "Ŧ" + compactNum(v);
         return fmtMoney(v, 2);
     }
 
@@ -271,8 +272,8 @@ Item {
             var exr = rec.extras || {};
             if (Number(exr.free_used) >= 0) rows.push([i18n("Used today"), countFmt(exr.free_used) + " req"]);
         } else if (unit === "tokens") {
-            rows.push([i18n("Remaining tokens"), countFmt(rec.primary_remaining)]);
-            if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit tokens"), countFmt(rec.primary_limit)]);
+            rows.push([i18n("Remaining Ŧ"), "Ŧ" + countFmt(rec.primary_remaining)]);
+            if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit Ŧ"), "Ŧ" + countFmt(rec.primary_limit)]);
         }
         if (rec.scope || rec.window) {
             rows.push([i18n("Scope / window"), (rec.scope || "?") + " / " + (rec.window || "?")]);
@@ -284,7 +285,7 @@ Item {
         }
         var ex = rec.extras || {};
         if (Number(ex.cost_usd) >= 0) rows.push([i18n("Probe ping cost"), "$" + Number(ex.cost_usd).toFixed(6)]);
-        if (Number(ex.total_tokens) >= 0) rows.push([i18n("Probe ping tokens"), String(Math.floor(Number(ex.total_tokens)))]);
+        if (Number(ex.total_tokens) >= 0) rows.push([i18n("Probe ping Ŧ"), "Ŧ" + String(Math.floor(Number(ex.total_tokens)))]);
         if (ex.currency) rows.push([i18n("Currency"), String(ex.currency)]);
         if (ex.plan) rows.push([i18n("Plan"), String(ex.plan)]);
         if (ex.exceeded === true) rows.push([i18n("Budget exceeded"), i18n("yes")]);
@@ -551,7 +552,7 @@ Item {
 
                         Text {
                             text: full.countFmt(modelData.remaining_requests) + " req · "
-                                + full.countFmt(modelData.remaining_tokens) + " tok"
+                                + "Ŧ" + full.countFmt(modelData.remaining_tokens)
                             color: Kirigami.Theme.textColor
                             font.family: full.numericFont
                             font.bold: true

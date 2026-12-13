@@ -217,10 +217,10 @@ Panel {
     function spentText(rec) {
         if (!rec || rec.ok === false) return "$--";
         if (rec.unit === "requests" || rec.unit === "tokens") {
-            var suffix = rec.unit === "requests" ? " req" : " tok";
             var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
                 ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
-            return used >= 0 ? compactNum(used) + suffix : "$--";
+            if (used < 0) return "$--";
+            return rec.unit === "requests" ? compactNum(used) + " req" : "Ŧ" + compactNum(used);
         }
         return fmtMoney(rec.spent_usd, 4);
     }
@@ -240,7 +240,7 @@ Panel {
         } else if (rec.unit === "requests") {
             base = compactNum(rec.primary_remaining) + " req";
         } else if (rec.unit === "tokens") {
-            base = compactNum(rec.primary_remaining) + " tok";
+            base = "Ŧ" + compactNum(rec.primary_remaining);
         } else {
             base = fmtMoney(rec.remaining_usd, 4);
         }
@@ -263,7 +263,8 @@ Panel {
         var rec = providers[id] || null;
         if (!rec) return "$--";
         if (rec.ok === false) return "unavailable";
-        if (rec.unit === "requests" || rec.unit === "tokens") return compactNum(rec.primary_remaining);
+        if (rec.unit === "tokens") return "Ŧ" + compactNum(rec.primary_remaining);
+        if (rec.unit === "requests") return compactNum(rec.primary_remaining);
         var amt = Number(rec.remaining_usd);
         if (!isFinite(amt) || amt < 0) return "$--";
         var base = "$" + Math.floor(amt);
@@ -287,7 +288,7 @@ Panel {
     function fmtAmount(rec, v) {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
-        if (rec.unit === "tokens") return compactNum(v) + " tok";
+        if (rec.unit === "tokens") return "Ŧ" + compactNum(v);
         return fmtMoney(v, 2);
     }
 
@@ -330,8 +331,8 @@ Panel {
             var exr = rec.extras || {};
             if (Number(exr.free_used) >= 0) rows.push(["Used today", countFmt(exr.free_used) + " req"]);
         } else if (unit === "tokens") {
-            rows.push(["Remaining tokens", countFmt(rec.primary_remaining)]);
-            if (Number(rec.primary_limit) >= 0) rows.push(["Limit tokens", countFmt(rec.primary_limit)]);
+            rows.push(["Remaining Ŧ", "Ŧ" + countFmt(rec.primary_remaining)]);
+            if (Number(rec.primary_limit) >= 0) rows.push(["Limit Ŧ", "Ŧ" + countFmt(rec.primary_limit)]);
         }
         if (rec.scope || rec.window) {
             rows.push(["Scope / window", (rec.scope || "?") + " / " + (rec.window || "?")]);
@@ -343,7 +344,7 @@ Panel {
         }
         var ex = rec.extras || {};
         if (Number(ex.cost_usd) >= 0) rows.push(["Probe ping cost", "$" + Number(ex.cost_usd).toFixed(6)]);
-        if (Number(ex.total_tokens) >= 0) rows.push(["Probe ping tokens", String(Math.floor(Number(ex.total_tokens)))]);
+        if (Number(ex.total_tokens) >= 0) rows.push(["Probe ping Ŧ", "Ŧ" + String(Math.floor(Number(ex.total_tokens)))]);
         if (ex.currency) rows.push(["Currency", String(ex.currency)]);
         if (ex.plan) rows.push(["Plan", String(ex.plan)]);
         if (ex.exceeded === true) rows.push(["Budget exceeded", "yes"]);
@@ -376,7 +377,7 @@ Panel {
         }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " tok" : "$--";
+                ? "Ŧ" + compactNum(rec.primary_remaining) : "$--";
         }
         return isFinite(Number(rec.remaining_usd)) && Number(rec.remaining_usd) >= 0
             ? "$" + Number(rec.remaining_usd).toFixed(2) : "$--";
@@ -803,7 +804,7 @@ Panel {
 
                         Text {
                             text: root.countFmt(modelData.remaining_requests) + " req · "
-                                + root.countFmt(modelData.remaining_tokens) + " tok"
+                                + "Ŧ" + root.countFmt(modelData.remaining_tokens)
                             color: root.foreground
                             font.family: root.numericFont
                             font.bold: true

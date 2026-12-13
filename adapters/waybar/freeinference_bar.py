@@ -100,7 +100,7 @@ def main() -> int:
         f"Resets at: {state.get('reset_at', '--')}",
         f"Reset in: {countdown(state, now)}",
         f"Probe ping cost: ${float(state.get('cost_usd', -1)):.6f}" if float(state.get("cost_usd", -1)) >= 0 else "Probe ping cost: --",
-        f"Probe ping tokens: {int(state.get('total_tokens', -1))}" if int(state.get("total_tokens", -1)) >= 0 else "Probe ping tokens: --",
+        f"Probe ping Ŧ: Ŧ{int(state.get('total_tokens', -1))}" if int(state.get("total_tokens", -1)) >= 0 else "Probe ping Ŧ: --",
         f"Checked: {state.get('fetched_at', '--')}",
     ]
     spark = sparkline(state.get("samples"), limit)

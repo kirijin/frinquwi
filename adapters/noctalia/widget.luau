@@ -73,7 +73,7 @@ local function render()
         { key = "Scope / window", tostring(state.scope or "?") .. " / " .. tostring(state.window or "?") },
         { key = "Resets at", tostring(state.reset_at or "--") },
         { key = "Probe ping cost", isNum(state.cost_usd) and state.cost_usd >= 0 and ("$" .. string.format("%.6f", state.cost_usd)) or "--" },
-        { key = "Probe ping tokens", isNum(state.total_tokens) and state.total_tokens >= 0 and tostring(math.floor(state.total_tokens)) or "--" },
+        { key = "Probe ping Ŧ", isNum(state.total_tokens) and state.total_tokens >= 0 and "Ŧ" .. tostring(math.floor(state.total_tokens)) or "--" },
         { key = "Checked", tostring(state.fetched_at or "--") },
     }
     local spark = sparkline()

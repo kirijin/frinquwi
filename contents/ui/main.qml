@@ -70,7 +70,7 @@ PlasmoidItem {
         }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " tok" : "$--";
+                ? "Ŧ" + compactNum(rec.primary_remaining) : "$--";
         }
         return isFinite(Number(rec.remaining_usd)) && Number(rec.remaining_usd) >= 0
             ? "$" + Number(rec.remaining_usd).toFixed(2) : "$--";
@@ -84,7 +84,7 @@ PlasmoidItem {
         }
         if (rec.unit === "tokens") {
             var wt = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
-            return wt > 0 ? compactNum(wt) + " tok" : "$--";
+            return wt > 0 ? "Ŧ" + compactNum(wt) : "$--";
         }
         var wu = Math.max(Number(rec.limit_usd) || 0, Number(rec.remaining_usd) || 0);
         return wu > 0 ? "$" + wu.toFixed(2) : "$--";
