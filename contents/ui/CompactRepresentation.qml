@@ -12,7 +12,7 @@ Item {
     property string numericFont: "monospace"
     property var alarm: []
 
-    signal toggled
+    signal providerClicked(string pid)
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
@@ -83,6 +83,12 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: compact.providerClicked(tokenRow.token.id)
+                }
             }
         }
     }
@@ -96,13 +102,5 @@ Item {
         radius: 3
         color: Kirigami.Theme.negativeTextColor
         visible: compact.alarm.length > 0
-    }
-
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: compact.toggled()
     }
 }

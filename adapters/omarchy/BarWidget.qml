@@ -146,6 +146,17 @@ BarWidget {
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
           }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+              if (root.panelItem) {
+                root.panelItem.currentTab = modelData.id;
+                if (root.panelItem.open) root.panelItem.open();
+              }
+            }
+          }
         }
       }
 

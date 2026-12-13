@@ -684,6 +684,15 @@ Item {
                             font.pixelSize: 14
                             font.bold: true
                         }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.currentTab = modelData.id;
+                                popup.visible = true;
+                            }
+                        }
                     }
                 }
             }
@@ -697,12 +706,6 @@ Item {
                 radius: 3.5
                 color: root.colRed
                 visible: root.alarm.length > 0
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: popup.visible = !popup.visible
             }
         }
 

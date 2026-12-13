@@ -129,10 +129,14 @@ PlasmoidItem {
         tokens: root.panelTokens
         alarm: root.alarm
         numericFont: root.numericFont
-        onToggled: root.expanded = !root.expanded
+        onProviderClicked: function (pid) {
+            fullRep.currentTab = pid;
+            root.expanded = !root.expanded;
+        }
     }
 
     fullRepresentation: FullRepresentation {
+        id: fullRep
         providers: root.providers
         configured: root.configured
         config: root.config
