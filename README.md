@@ -106,4 +106,4 @@ It prints one JSON line, and `ok:true` with `remaining_usd` present means the he
 
 AGPL-3.0-or-later, with the full text in `LICENSE`.
 
-Status: v0.1.32, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.1.33, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

@@ -159,9 +159,10 @@ Item {
         if (rec.ok === false) return "unavailable";
         if (rec.unit === "requests") return compactNum(rec.primary_remaining) + " req left";
         if (rec.unit === "tokens") return compactNum(rec.primary_remaining) + " tok left";
-        var base = fmtMoney(rec.remaining_usd, 2);
+        var amt = Number(rec.remaining_usd);
+        var base = amt >= 1 ? "$" + Math.floor(amt) : fmtMoney(amt, 2);
         var f = fracOf(rec);
-        return f >= 0 ? base + " · " + (f * 100).toFixed(2) + "% left" : base;
+        return f >= 0 ? base + " · " + Math.floor(f * 100) + "%" : base;
     }
 
     function countdownFor(rec) {
@@ -257,10 +258,17 @@ Item {
 
         // ---- tab bar (two-line descending tabs, providers only;
         //      Settings is reachable only via the gear button) ----
-        RowLayout {
+        Flickable {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            Layout.preferredHeight: 48
+            contentWidth: tabRow.implicitWidth
+            contentHeight: 48
+            clip: true
             visible: full.tabIds.length > 0
+
+            Row {
+                id: tabRow
+                spacing: Kirigami.Units.smallSpacing
 
             Repeater {
                 model: full.tabIds
@@ -269,18 +277,22 @@ Item {
                     id: tabBtn
                     readonly property string tabId: modelData
                     readonly property bool selected: full.currentTab === tabId
-                    implicitWidth: tabCol.implicitWidth + 20
+                    implicitWidth: Math.min(tabCol.implicitWidth + 20, Kirigami.Units.gridUnit * 7)
                     implicitHeight: 48
                     radius: 6
                     color: selected ? Qt.alpha(Kirigami.Theme.textColor, 0.12) : "transparent"
 
                     ColumnLayout {
                         id: tabCol
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
                         spacing: 1
 
                         Text {
+                            Layout.fillWidth: true
                             Layout.alignment: Qt.AlignHCenter
+                            horizontalAlignment: Text.AlignHCenter
                             text: tabBtn.tabId === "settings" ? i18n("Settings") : full.labelOf(tabBtn.tabId)
                             color: Kirigami.Theme.textColor
                             opacity: tabBtn.selected ? 1.0 : 0.7
@@ -291,7 +303,11 @@ Item {
                         }
 
                         Text {
+                            Layout.fillWidth: true
                             Layout.alignment: Qt.AlignHCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
                             text: tabBtn.tabId === "settings" ? i18n("panel & keys") : full.quotaLine(tabBtn.tabId)
                             color: Kirigami.Theme.textColor
                             opacity: tabBtn.selected ? 0.85 : 0.55
@@ -319,6 +335,7 @@ Item {
                         }
                     }
                 }
+            }
             }
         }
 

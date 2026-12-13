@@ -55,7 +55,7 @@ PlasmoidItem {
         if (p === "firacode") return "Fira Code";
         if (p === "inter") return "Inter";
         if (p === "system") return "monospace";
-        return "BlexMono Nerd Font Mono,Fira Code,IBM Plex Mono,monospace";
+        return "Inter,BlexMono Nerd Font Mono,Fira Code,monospace";
     }
 
     function compactNum(v) {
