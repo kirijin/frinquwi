@@ -26,7 +26,6 @@ Item {
     signal slugModeChanged(string mode)
     signal tabOrderChanged(string value)
     signal fontChanged(string preset)
-    signal activeTabChanged(string id)
 
     implicitWidth: Kirigami.Units.gridUnit * 28
     implicitHeight: Kirigami.Units.gridUnit * 24
@@ -329,10 +328,7 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            full.currentTab = tabBtn.tabId;
-                            full.activeTabChanged(tabBtn.tabId);
-                        }
+                        onClicked: full.currentTab = tabBtn.tabId
                     }
                 }
             }
@@ -522,6 +518,14 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents.Button {
+                    Layout.fillWidth: true
+                    text: i18n("Import key from clipboard (auto-detect provider)")
+                    icon.name: "dialog-password"
+                    enabled: !full.loading
+                    onClicked: full.storeRequested("")
+                }
 
                 Text {
                     text: i18n("Panel providers")
@@ -736,19 +740,9 @@ Item {
             Item { Layout.fillWidth: true }
 
             PlasmaComponents.Button {
-                icon.name: "dialog-password"
-                text: ""
-                enabled: !full.loading
-                onClicked: full.storeRequested(full.currentTab)
-            }
-
-            PlasmaComponents.Button {
                 icon.name: "configure-symbolic"
                 text: ""
-                onClicked: {
-                    full.currentTab = "settings";
-                    full.activeTabChanged("settings");
-                }
+                onClicked: full.currentTab = "settings"
             }
         }
     }

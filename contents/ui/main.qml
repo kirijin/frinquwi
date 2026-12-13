@@ -143,7 +143,7 @@ PlasmoidItem {
         onSlugModeChanged: function (m) { root.startHelper(root.helperCommand("--set-slug-mode " + m)); }
         onTabOrderChanged: function (v) { root.startHelper(root.helperCommand("--set-tab-order " + v)); }
         onFontChanged: function (p) { root.startHelper(root.helperCommand("--set-font " + p)); }
-        onActiveTabChanged: function (id) { root.startHelper(root.helperCommand("--set-active-tab " + id)); }
+        // Active tab is local UI state only; switching tabs never calls the helper.
     }
 
     // Manual refresh only: Refresh button (and key import, which
@@ -300,7 +300,11 @@ PlasmoidItem {
         if (data && (data.action === "store" || data.action === "remove" || data.action === "config")) {
             if (data.ok) {
                 errorText = "";
-                loadCached();
+                if (data.providers) {
+                    applyState(data);
+                } else {
+                    loadCached();
+                }
             } else {
                 errorText = data.error ? String(data.error) : i18n("Key import failed");
             }

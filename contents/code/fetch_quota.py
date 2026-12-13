@@ -778,6 +778,39 @@ def sample_point(rec: dict) -> dict:
     }
 
 
+def fetch_record(pid: str, token: str) -> dict:
+    if pid == "kilocode":
+        http_json("GET", PROVIDERS[pid]["models_url"], token)
+        rec = base_record(pid)
+        rec.update({
+            "ok": False, "available": False,
+            "error": "Kilo Gateway exposes per-request cost only; no remaining-balance endpoint found.",
+        })
+        return rec
+    return FETCHERS[pid](token)
+
+
+def absorb_record(state: dict, pid: str, rec: dict) -> dict:
+    providers = state.setdefault("providers", {})
+    prev = providers.get(pid) or {}
+    prev_samples = prev.get("samples") if isinstance(prev.get("samples"), list) else []
+    clean = []
+    for s in prev_samples:
+        if isinstance(s, dict):
+            r = _float_or_none(s.get("r"))
+            if r is not None and r >= 0:
+                clean.append({
+                    "t": _int_or(s.get("t"), 0),
+                    "r": r,
+                    "l": _num_or(s.get("l"), 0.0),
+                    "x": str(s.get("x", "")),
+                })
+    clean.append(sample_point(rec))
+    rec["samples"] = clean[-48:]
+    providers[pid] = rec
+    return rec
+
+
 def refresh_provider(state: dict, pid: str, token: str) -> dict:
     info = PROVIDERS[pid]
     providers = state.setdefault("providers", {})
@@ -791,27 +824,13 @@ def refresh_provider(state: dict, pid: str, token: str) -> dict:
         providers[pid] = rec
         return rec
     try:
-        rec = FETCHERS[pid](token)
+        rec = fetch_record(pid, token)
     except ProviderError as exc:
         rec = base_record(pid)
         rec.update({"ok": False, "error": str(exc)[:200]})
         providers[pid] = rec
         return rec
-    prev = providers.get(pid) or {}
-    prev_samples = prev.get("samples") if isinstance(prev.get("samples"), list) else []
-    clean = []
-    for s in prev_samples:
-        if isinstance(s, dict):
-            r = _float_or_none(s.get("r"))
-            if r is not None and r >= 0:
-                clean.append({
-                    "t": _int_or(s.get("t"), 0), "r": r,
-                    "l": _num_or(s.get("l"), 0.0), "x": str(s.get("x", "")),
-                })
-    clean.append(sample_point(rec))
-    rec["samples"] = clean[-48:]
-    providers[pid] = rec
-    return rec
+    return absorb_record(state, pid, rec)
 
 
 def grab_clipboard_text() -> str:
@@ -871,10 +890,7 @@ def _score(pid: str, token: str, text_low: str, hint: str) -> int:
 
 def probe_provider(pid: str, token: str) -> bool:
     try:
-        if pid == "kilocode":
-            http_json("GET", PROVIDERS[pid]["models_url"], token)
-            return True
-        FETCHERS[pid](token)
+        fetch_record(pid, token)
         return True
     except Exception:
         return False
@@ -908,10 +924,16 @@ def detect_and_store(text: str, hint: str = "") -> dict:
             continue
         tried.append((pid, tok))
         budget -= 1
-        if probe_provider(pid, tok):
-            if store_token(pid, tok):
-                return {"ok": True, "provider": pid, "detected": True,
-                        "probes": [p for p, _ in tried]}
+        try:
+            rec = fetch_record(pid, tok)
+        except Exception:
+            continue
+        if store_token(pid, tok):
+            state = load_state()
+            absorb_record(state, pid, rec)
+            save_state(state)
+            return {"ok": True, "provider": pid, "detected": True,
+                    "probes": [p for p, _ in tried], "state": state}
             return {"ok": False, "error": "detected provider but failed to store key",
                     "probes": [p for p, _ in tried]}
     return {"ok": False, "error": "no provider accepted the clipboard token",
@@ -925,11 +947,16 @@ def store_forced(pid: str, text: str) -> dict:
     token = candidates[0] if candidates else ""
     if not token:
         return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
-    if not probe_provider(pid, token):
+    try:
+        rec = fetch_record(pid, token)
+    except Exception:
         return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token",
                 "probes": [pid]}
     if store_token(pid, token):
-        return {"ok": True, "provider": pid, "detected": False, "probes": [pid]}
+        state = load_state()
+        absorb_record(state, pid, rec)
+        save_state(state)
+        return {"ok": True, "provider": pid, "detected": False, "probes": [pid], "state": state}
     return {"ok": False, "error": "failed to store key", "probes": [pid]}
 
 
@@ -963,8 +990,10 @@ def main() -> int:
             emit({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]})
             return 7
         if result.get("ok"):
-            emit({"ok": True, "action": "store", "provider": result["provider"],
-                  "detected": result.get("detected", False), "probes": result.get("probes", [])})
+            out = build_output(result.get("state") or load_state(), cached=False)
+            out.update({"ok": True, "action": "store", "provider": result["provider"],
+                        "detected": result.get("detected", False), "probes": result.get("probes", [])})
+            emit(out)
             return 0
         emit({"ok": False, "action": "store", "error": result.get("error", "key import failed"),
               "probes": result.get("probes", [])})
