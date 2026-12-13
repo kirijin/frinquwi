@@ -134,7 +134,7 @@ local function importKey()
         return
     end
     loading = true
-    runHelper({ "--store-clipboard" }, function(result)
+    runHelper({ "--store-clipboard", "--provider", (state and state.primary) or "freeinference" }, function(result)
         loading = false
         if result.exitCode == 0 then
             refresh()

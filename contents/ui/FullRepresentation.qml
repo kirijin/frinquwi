@@ -20,7 +20,6 @@ Item {
     property real nowMs: Date.now()
 
     signal refreshRequested
-    signal storeRequested(string hint)
     signal storeForRequested(string pid)
     signal removeRequested(string pid)
     signal panelChanged(var ids)
@@ -618,14 +617,6 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents.Button {
-                    Layout.fillWidth: true
-                    text: i18n("Import key from clipboard (auto-detect provider)")
-                    icon.name: "dialog-password"
-                    enabled: !full.loading
-                    onClicked: full.storeRequested("")
-                }
 
                 Text {
                     text: i18n("Panel providers")

@@ -16,7 +16,7 @@ The installer probes your running shell first, then installs the matching adapte
 
 ## Keys
 
-No key ships with this repo. Copy a key, open the popup, press the gear button and use the Import button at the top of Settings. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, probes it with a read-only request and stores it only if the probe succeeds. Each Settings row also has its own Import button for a specific provider, plus a `!` button that opens the exact page where you get that key.
+No key ships with this repo. Copy a key, open the popup, press the gear button and use the Import button on that provider's row in Settings. Nothing is read until you press it. The helper probes the copied token against that provider with a read-only request and stores it only if the probe succeeds. Each row also has a `!` button that opens the exact page where you get that key.
 
 Manual setup works too. Create `~/.config/quwi/.env` with one variable per provider (`FREEINFERENCE_API_KEY`, `OPENROUTER_API_KEY`, `OPENCODE_CONSOLE_API_KEY`, `NOUS_API_KEY`, `DEEPSEEK_API_KEY`, `AI_GATEWAY_API_KEY`, `CEREBRAS_API_KEY`, `GROQ_API_KEY`, `KILOCODE_API_KEY`) and `chmod 600` it. OpenCode needs a Console key on an owner or admin account with budgets:read and usage:read enabled, not your Zen inference key. Nous needs your Hermes agent key or OAuth token rather than a portal API key. Kilo can be imported, but it only exposes per-request cost, so it has no remaining balance to show.
 

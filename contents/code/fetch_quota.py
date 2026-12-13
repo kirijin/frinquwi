@@ -6,9 +6,8 @@ normalized quota record. Default mode refreshes every configured
 provider (key present in ~/.config/quwi/.env) and writes the
 state file at ~/.local/state/quwi/state.json. --cached reads
 that file without touching the network. --store-clipboard imports
-a key from the clipboard: with --provider it is targeted, without
-it the provider is auto-detected by format/context scoring plus
-a live probe (never stored unless a probe succeeds).
+a key from the clipboard for one provider (--provider <id>),
+probing it live first (never stored unless the probe succeeds).
 
 No key material is ever printed. Errors are JSON on stdout too.
 State and config are written atomically (0600 via mkstemp).
@@ -30,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.11"
+QUWI_VERSION = "0.2.12"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -934,43 +933,6 @@ def extract_candidates(text: str) -> list:
     return (filtered or seen)[:5]
 
 
-def _prefix_hint(token: str) -> list:
-    if token.startswith("hyi-"):
-        return ["freeinference"]
-    if token.startswith("sk-or-"):
-        return ["openrouter"]
-    if token.startswith("oc_sk_"):
-        return ["opencode"]
-    if token.startswith("eyJ") and token.count(".") >= 2:
-        return ["nous"]
-    if token.startswith("vca_"):
-        return ["vercel"]
-    return []
-
-
-def _score(pid: str, token: str, text_low: str, hint: str) -> int:
-    score = 0
-    if hint and pid == hint:
-        score += 50
-    if pid in _prefix_hint(token):
-        score += 100
-    for alias in PROVIDERS[pid].get("aliases", []):
-        if alias in text_low:
-            score += 40
-            break
-    if PROVIDERS[pid]["slug"].lower() in text_low:
-        score += 10
-    return score
-
-
-def probe_provider(pid: str, token: str) -> bool:
-    try:
-        fetch_record(pid, token)
-        return True
-    except Exception:
-        return False
-
-
 def store_token(pid: str, token: str) -> bool:
     info = PROVIDERS.get(pid)
     if not info or not token or len(token) < 8:
@@ -978,43 +940,6 @@ def store_token(pid: str, token: str) -> bool:
     if pid == "freeinference" and not (token.startswith("hyi-") and len(token) > 10):
         return False
     return _write_env_var(info["env"][0], token)
-
-
-def detect_and_store(text: str, hint: str = "") -> dict:
-    tokens = extract_candidates(text)
-    if not tokens:
-        return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
-    text_low = (text or "").lower()
-    pairs = []
-    for tok in tokens:
-        for pid in PROVIDERS:
-            pairs.append((_score(pid, tok, text_low, hint), tok, pid))
-    pairs.sort(key=lambda p: -p[0])
-    tried = []
-    budget = 3
-    last_error = ""
-    for _score_v, tok, pid in pairs:
-        if budget <= 0:
-            break
-        if (pid, tok) in [(p, t) for p, t in tried]:
-            continue
-        tried.append((pid, tok))
-        budget -= 1
-        try:
-            rec = fetch_record(pid, tok)
-        except Exception as exc:
-            last_error = str(exc)[:160]
-            continue
-        if store_token(pid, tok):
-            state = load_state()
-            absorb_record(state, pid, rec)
-            save_state(state)
-            return {"ok": True, "provider": pid, "detected": True,
-                    "probes": [p for p, _ in tried], "state": state}
-            return {"ok": False, "error": "detected provider but failed to store key",
-                    "probes": [p for p, _ in tried]}
-    return {"ok": False, "error": "no provider accepted the clipboard token" + (f" ({last_error})" if last_error else ""),
-            "probes": [p for p, _ in tried]}
 
 
 def store_forced(pid: str, text: str) -> dict:
@@ -1090,13 +1015,14 @@ def main() -> int:
     args = sys.argv[1:]
 
     if "--store-clipboard" in args:
+        forced = opt_value(args, "provider")
+        if forced not in PROVIDERS:
+            emit({"ok": False, "error": "specify a provider: --store-clipboard --provider <id>",
+                  "probes": []})
+            return 2
         try:
             text = grab_clipboard_text()
-            forced = opt_value(args, "provider")
-            if forced:
-                result = store_forced(forced, text)
-            else:
-                result = detect_and_store(text, opt_value(args, "hint"))
+            result = store_forced(forced, text)
         except Exception as exc:
             emit({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]})
             return 7

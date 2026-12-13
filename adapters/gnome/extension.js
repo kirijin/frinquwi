@@ -83,7 +83,7 @@ class QuwiIndicator extends PanelMenu.Button {
         refreshItem.connect('activate', () => this._refresh());
         this.menu.addMenuItem(refreshItem);
 
-        const keyItem = new PopupMenu.PopupImageMenuItem('Import API key from clipboard', 'dialog-password');
+        const keyItem = new PopupMenu.PopupImageMenuItem('Import API key (shown provider)', 'dialog-password');
         keyItem.connect('activate', () => this._storeKey());
         this.menu.addMenuItem(keyItem);
 
@@ -168,7 +168,8 @@ class QuwiIndicator extends PanelMenu.Button {
             return;
         this._loading = true;
         try {
-            const r = await this._run(['--store-clipboard']);
+            const pid = this._state?.primary || 'freeinference';
+            const r = await this._run(['--store-clipboard', '--provider', pid]);
             const data = this._parse(r.stdout);
             if (data?.ok) {
                 this._setError('');

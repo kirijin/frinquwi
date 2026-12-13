@@ -146,7 +146,6 @@ PlasmoidItem {
         loading: root.loading
         errorText: root.errorText
         onRefreshRequested: root.refresh()
-        onStoreRequested: function (hint) { root.storeKey(hint); }
         onStoreForRequested: function (pid) { root.storeKeyFor(pid); }
         onRemoveRequested: function (pid) { root.removeKey(pid); }
         onPanelChanged: function (ids) { root.startHelper(root.helperCommand("--set-panel " + ids.join(","))); }
@@ -240,19 +239,6 @@ PlasmoidItem {
         loading = true;
         errorText = "";
         startHelper(helperCommand(""));
-    }
-
-    function storeKey(hint) {
-        if (loading) {
-            return;
-        }
-        loading = true;
-        errorText = "";
-        var args = "--store-clipboard";
-        if (hint && hint !== "settings") {
-            args += " --hint " + hint;
-        }
-        startHelper(helperCommand(args));
     }
 
     function storeKeyFor(pid) {

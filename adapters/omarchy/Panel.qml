@@ -511,10 +511,6 @@ Panel {
         runAction([], "refresh");
     }
 
-    function storeKeySmart() {
-        runAction(["--store-clipboard"], "store");
-    }
-
     function storeKeyFor(pid) {
         runAction(["--store-clipboard", "--provider", pid], "store");
     }
@@ -872,13 +868,6 @@ Panel {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: 6
-
-                Btn {
-                    Layout.fillWidth: true
-                    label: "Import key from clipboard (auto-detect provider)"
-                    ok: !root.loading
-                    onClicked: root.storeKeySmart()
-                }
 
                 Text {
                     text: "Panel providers"
