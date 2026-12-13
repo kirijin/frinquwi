@@ -2,108 +2,48 @@
 
 <img src="assets/quwi.svg" width="96" alt="quwi icon">
 
-I built quwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a single number, something like `$8.02`. Click it and you get the full picture without leaving the desktop.
+I built quwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a compact number, something like `$37.02`, and clicking it opens the full picture without leaving the desktop.
 
-For the GitHub share card, upload `assets/social-preview.png` under repo Settings → General → Social preview. Until you do, GitHub generates its own card and ignores the SVG in this repo.
-
-## Data source
-
-FreeInference includes a `usage.quota` object in every `/v1/chat/completions` response, with remaining, spent, limit, reset time, scope and window. The helper in `contents/code/fetch_quota.py` reads your key from `~/.config/quwi/.env` under `FREEINFERENCE_API_KEY`, sends one `max_tokens=1` ping (about $0.000005) and prints normalized JSON. Your key is never printed, and we don't use the dashboard session endpoints because those need a browser cookie rather than an API key.
-
-## Importing your own API key
-
-No key ships with this repo, so you'll need to bring your own before the widget can talk to FreeInference.
-
-1. Register at https://freeinference.org and open the dashboard's API Keys page. Create a key and you'll get a value starting with `hyi-`.
-2. The easy way is to copy the key, open the popup and click the key button in the bottom-right corner. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, checks it against that provider with a read-only probe, stores it under that provider's variable in `~/.config/quwi/.env` (mode 0600) and refreshes. It stores nothing unless a probe succeeds.
-3. If you'd rather do it by hand, create the file yourself:
-
-   ```sh
-   mkdir -p ~/.config/quwi
-   printf 'FREEINFERENCE_API_KEY=hyi-your-key-here\n' > ~/.config/quwi/.env
-   chmod 600 ~/.config/quwi/.env
-   ```
-
-   `FREEINFERENCE` works as the variable name too, if you prefer it shorter.
-
-4. You can verify the setup with one more tiny ping:
-
-   ```sh
-   python3 contents/code/fetch_quota.py
-   ```
-
-   A single JSON line with `"ok": true` and a `remaining_usd` field means you're good to go.
-
-On security, the honest summary is short. The key is read at runtime only, it's never printed, and it lives in that one private env file with mode 0600 while the widget itself stores nothing. KWallet doesn't expose a QML binding plasmoids can call, and I didn't want to assume a secret-service Python library on every machine, so a private file it is. Please don't commit your `.env` anywhere. The repo's `.gitignore` covers it, but your key deserves better than git history.
-
-## Refresh policy
-
-Manual only. No timers poll the provider, and opening the popup doesn't refresh anything by itself. The Refresh button in the popup is the trigger, although the key button also refreshes once after a successful import. Until you press something, the panel shows the last cached values from the shared state file.
-
-Compact width is TextMetrics-fixed per provider on the widest probed amount for that provider. Before the first probe it mirrors the placeholder label width, and we add 1x theme spacing total on top. No quota figure is baked into the widget, so a provider-side limit change can't clip the number.
-
-## Popup contents
-
-- Tabs with the full provider name on the first line and a quota summary on the second line, alphabetical by default or in your manual order
-- Big remaining amount with percent left pinned to the right edge and colored by state
-- Quota bar (red under 20% left, amber under 50%, green otherwise), plus window rows for providers that report several windows
-- Limit, spent, remaining, scope/window, reset time in your local timezone, a live reset countdown, and probe cost/tokens where the provider reports them
-- Sample bars showing remaining at each refresh you've done (last 48 per provider)
-- Key button in the bottom-right corner for clipboard import, and a gear button beside it that opens Settings
-- Errors inline, with the stale value left visible when a fetch fails
-
-## Configuration
-
-Presentation settings live in `~/.config/quwi/config.json`, separate from your keys in `.env`. The Settings panel, opened by the gear button in the popup footer, edits them with checkboxes for panel providers, a slug mode switch, tab ordering controls and a figures font chooser. A provider can only be ticked for the panel after its key import succeeded once. Provider slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) show automatically only when more than one provider is ticked.
-
-## Ports (experimental)
-
-One shared core drives every port. `contents/code/fetch_quota.py` gets installed to `~/.local/share/quwi/` by `install.sh`, and per-provider quota records plus samples live in `~/.local/state/quwi/state.json`. Adapters read that state without touching the network, and nothing pings the provider until you press Refresh.
-
-- KDE Plasma is the canonical plasmoid in this repo.
-- Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c quwi`, or instantiate `QuotaWidget.qml` inside your own bar layout if Quickshell already runs as your shell.
-- Waybar (which covers Hyprland, Niri and other wlroots bars) uses the custom module in `adapters/waybar/`. Clicking it refreshes with one ping, the tooltip shows the details, and the installer writes an example snippet for you. Passing `--apply-waybar` merges strict-JSON configs automatically and keeps a backup first.
-- GNOME Shell has an extension in `adapters/gnome/` with a panel label and popup menu written in GJS. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable quwi@kirijin`.
-- Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text, a details tooltip, click to refresh and right-click to import your key. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/quwi`, and add the `kirijin/quwi:quota` widget to a bar.
-
-The universal installer probes your running shell first, then falls back to session variables and installed binaries. A dry run shows you the plan without writing anything:
-
-```sh
-./install.sh --dry-run   # probe only, writes nothing
-./install.sh             # install core + detected adapters
-```
+One widget tracks quotas from FreeInference, OpenRouter, Nous Portal, OpenCode, DeepSeek, Vercel AI Gateway, Cerebras, Groq and Kilo Code. You import a key per provider and tick the ones you want on the panel.
 
 ## Install
-
-The one-liner detects your shell and installs the matching adapter:
 
 ```sh
 curl -fsSL https://quwi.cache-node.online | sh
 ```
 
-Options pass through after `--`, for example `| sh -s -- --dry-run` to preview. From a cloned repo root, the KDE install is two commands:
+The installer probes your running shell first, then installs the matching adapter. A dry run (`| sh -s -- --dry-run`) shows the plan without writing anything. From a cloned repo root you can also run `./install.sh` yourself, or just the KDE piece with `kpackagetool6 -t Plasma/Applet -i .` and update later with `-u .`.
 
-```sh
-# from the cloned repo root:
-kpackagetool6 -t Plasma/Applet -i .
-# update:
-kpackagetool6 -t Plasma/Applet -u .
-```
+## Keys
 
-After that, add "quwi — Quota Widget" from the widget picker and you're done.
+No key ships with this repo. Copy a key, open the popup, press the gear button and use the Import button at the top of Settings. Nothing is read until you press that button. The helper then works out which provider the copied token belongs to, probes it with a read-only request and stores it only if the probe succeeds. Each Settings row also has its own Import button for a specific provider, plus a `!` button that opens the exact page where you get that key.
 
-## Verify helper alone
+Manual setup works too. Create `~/.config/quwi/.env` with one variable per provider (`FREEINFERENCE_API_KEY`, `OPENROUTER_API_KEY`, `OPENCODE_CONSOLE_API_KEY`, `NOUS_API_KEY`, `DEEPSEEK_API_KEY`, `AI_GATEWAY_API_KEY`, `CEREBRAS_API_KEY`, `GROQ_API_KEY`, `KILOCODE_API_KEY`) and `chmod 600` it. OpenCode needs a Console personal key with the Read-only preset, not your Zen inference key. Nous needs your Hermes agent key or OAuth token rather than a portal API key. Kilo can be imported, but it only exposes per-request cost, so it has no remaining balance to show.
 
-Run the helper straight from the repo root with:
+Keys are read at runtime only and never printed. They live in that one private env file while the widget itself stores nothing, and KWallet has no QML binding plasmoids can call, which is why the file exists at all. Please don't commit your `.env` anywhere, since the repo's `.gitignore` covers it but git history is forever.
 
-```sh
-python3 contents/code/fetch_quota.py
-```
+## Refresh and popup
 
-It prints one JSON line, and `ok:true` with `remaining_usd` present means the helper is healthy.
+Manual only. No timers poll providers, and opening the popup doesn't refresh anything by itself. The Refresh button is the only trigger, although a successful key import refreshes its provider once from the probe result. Until you press something, the panel shows whatever the last refresh cached in `~/.local/state/quwi/state.json`.
+
+The popup opens on the tab you left last time (or the first provider). Each tab shows the full provider name above a quota summary, and the percent left sits at the right edge of the header. Providers that report several windows get rows for each one instead of rows padded with dashes. Sample bars keep the last 48 refreshes per provider, and they dim once a new quota window starts.
+
+## Configuration
+
+Presentation settings live in `~/.config/quwi/config.json`, separate from your keys. The Settings panel holds panel ticks, slug mode, tab ordering (alphabetical or your manual order) and the figures font. A provider can only be ticked for the panel after its key import succeeded once, so every panel token always has real probed values behind it. Slugs (FI, OR, OC, NP, DS, VC, CE, GQ, KC) appear automatically only when more than one provider is ticked.
+
+## Ports
+
+One shared core (`contents/code/fetch_quota.py`) drives every port, and adapters read the same state file without touching the network.
+
+- KDE Plasma is the canonical plasmoid in this repo.
+- Quickshell gets a profile in `adapters/quickshell/`. Run `quickshell -c quwi`, or instantiate `QuotaWidget.qml` in your own bar layout if Quickshell already runs as your shell.
+- Waybar (which covers Hyprland, Niri and other wlroots bars) uses the custom module in `adapters/waybar/`. Clicking it refreshes with one ping and the tooltip shows the details. `--apply-waybar` merges strict-JSON configs automatically and keeps a backup first.
+- GNOME Shell has a GJS extension in `adapters/gnome/`. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable quwi@kirijin`.
+- Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text and a details tooltip. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/quwi`, and add the `kirijin/quwi:quota` widget to a bar.
 
 ## License
 
-AGPL-3.0-or-later, with the full text in `LICENSE`.
+AGPL-3.0-or-later, with the full text in `LICENSE`. For the GitHub share card, upload `assets/social-preview.png` under repo Settings → General → Social preview, since GitHub generates its own card until you do and ignores the SVG in this repo.
 
-Status: v0.2.0, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
+Status: v0.2.1, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`

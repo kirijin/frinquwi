@@ -64,8 +64,8 @@ PROVIDERS = {
         "env": ["OPENCODE_CONSOLE_API_KEY", "OPENCODE_API_KEY"],
         "kind": "get",
         "url": "https://opencode.ai/console/api/v2/budgets/members",
-        "key_hint": "Console -> Account -> Personal API keys -> create an oc_sk_ key with the Read-only preset. The Zen inference key does not work here.",
-        "key_url": "https://opencode.ai/docs/console/api/",
+        "key_hint": "Open the OpenCode Console and create a personal API key (oc_sk_) with the Read-only preset. The Zen inference key won't work here.",
+        "key_url": "https://opencode.ai/console",
         "aliases": ["opencode", "oc_sk", "console"],
     },
     "deepseek": {
