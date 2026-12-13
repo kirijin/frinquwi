@@ -45,5 +45,3 @@ One shared core (`contents/code/fetch_quota.py`) drives every port, and adapters
 ## License
 
 AGPL-3.0-or-later, with the full text in `LICENSE`. For the GitHub share card, upload `assets/social-preview.png` under repo Settings → General → Social preview, since GitHub generates its own card until you do and ignores the SVG in this repo.
-
-Status: v0.2.1, built 2026-12-12, live-verified on the panel by the user (compact sizing, popup, countdown). Errors, if any: `journalctl --user -u plasma-plasmashell.service -f -o cat`
