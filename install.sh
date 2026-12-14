@@ -80,18 +80,51 @@ want() {
 
 # --- bootstrap (curl | sh) ---------------------------------------------
 # When piped from https://quwi.cache-node.online the script has no
-# repo around it. Fetch the tarball (codeload serves main live, unlike
-# the raw CDN) and point SCRIPT_DIR at the extraction.
+# repo around it. Fetch the pinned signed release tarball (never
+# main) and point SCRIPT_DIR at the extraction. QUWI_REF=main and
+# QUWI_TARBALL are the dev escape hatches.
+QUWI_TAG="v0.2.22"
+
+verify_tag_signature() {
+    _tag="$1"
+    _api="https://api.github.com/repos/kirijin/quwi"
+    _ref_sha=$(curl -fsSL "${_api}/git/ref/tags/${_tag}" 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('object', {}).get('sha', ''))" 2>/dev/null) || _ref_sha=""
+    if [ -z "$_ref_sha" ]; then
+        say "warning: could not look up tag ${_tag} signature (network/API); continuing unverified"
+        return 0
+    fi
+    _verified=$(curl -fsSL "${_api}/git/tags/${_ref_sha}" 2>/dev/null | python3 -c "import json,sys; print(str(json.load(sys.stdin).get('verification', {}).get('verified', '')).lower())" 2>/dev/null) || _verified=""
+    if [ "$_verified" = "true" ]; then
+        say "tag ${_tag} signature verified via GitHub"
+        return 0
+    fi
+    if [ "$_verified" = "false" ]; then
+        echo "error: tag ${_tag} signature NOT verified by GitHub; refusing to install" >&2
+        return 1
+    fi
+    say "warning: signature status for tag ${_tag} unavailable; continuing unverified"
+    return 0
+}
+
 if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
     has curl || { echo "error: curl is required to bootstrap quwi" >&2; exit 1; }
     has tar || { echo "error: tar is required to bootstrap quwi" >&2; exit 1; }
     BOOTSTRAP_TMP=$(mktemp -d)
     trap 'rm -rf "$BOOTSTRAP_TMP"' 0 INT TERM
-    FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/heads/main.tar.gz}"
+    QUWI_REF="${QUWI_REF:-$QUWI_TAG}"
+    if [ "$QUWI_REF" != "main" ] && [ -z "${QUWI_TARBALL:-}" ]; then
+        verify_tag_signature "$QUWI_REF" || exit 1
+    fi
+    if [ "$QUWI_REF" = "main" ]; then
+        FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/heads/main.tar.gz}"
+    else
+        FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/tags/${QUWI_REF}.tar.gz}"
+    fi
     say "downloading quwi from $FQ_TARBALL"
     curl -fsSL "$FQ_TARBALL" -o "$BOOTSTRAP_TMP/repo.tar.gz"
     tar -xzf "$BOOTSTRAP_TMP/repo.tar.gz" -C "$BOOTSTRAP_TMP"
-    SCRIPT_DIR="$BOOTSTRAP_TMP/quwi-main"
+    SCRIPT_DIR=$(find "$BOOTSTRAP_TMP" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ] || { echo "error: extracted tarball has no quwi tree" >&2; exit 1; }
 fi
 
 # --- probe -------------------------------------------------------------
