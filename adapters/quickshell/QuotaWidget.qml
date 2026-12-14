@@ -265,7 +265,7 @@ Item {
             var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
                 ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
             if (used < 0) return "$--";
-            return rec.unit === "requests" ? compactNum(used) + " req" : "Ŧ" + compactNum(used);
+            return rec.unit === "requests" ? "Ɍ" + compactNum(used) : "Ŧ" + compactNum(used);
         }
         return fmtMoney(rec.spent_usd, 4);
     }
@@ -283,11 +283,11 @@ Item {
         if (displayMode() === "used") {
             base = spentText(rec);
         } else if (rec.unit === "requests") {
-            base = compactNum(rec.primary_remaining) + " req";
+            base = "Ɍ" + compactNum(rec.primary_remaining);
         } else if (rec.unit === "tokens") {
             base = "Ŧ" + compactNum(rec.primary_remaining);
         } else if (rec.unit === "points") {
-            base = compactNum(rec.primary_remaining) + " pts";
+            base = "Ᵽ" + compactNum(rec.primary_remaining);
         } else {
             base = fmtMoney(rec.remaining_usd, 4);
         }
@@ -312,8 +312,8 @@ Item {
         if (rec.ok === false) return "unavailable";
         if (rec.unit === "tokens" || rec.unit === "points" || rec.unit === "requests") {
             var base = rec.unit === "tokens" ? "Ŧ" + compactNum(rec.primary_remaining)
-                : rec.unit === "points" ? compactNum(rec.primary_remaining) + " pts"
-                : compactNum(rec.primary_remaining);
+                : rec.unit === "points" ? "Ᵽ" + compactNum(rec.primary_remaining)
+                : "Ɍ" + compactNum(rec.primary_remaining);
             var pf = fracOf(rec);
             return pf >= 0 ? base + " · " + Math.floor(pf * 100) + "%" : base;
         }
@@ -364,9 +364,9 @@ Item {
 
     function fmtAmount(rec, v) {
         if (!rec) return "--";
-        if (rec.unit === "requests") return compactNum(v) + " req";
+        if (rec.unit === "requests") return "Ɍ" + compactNum(v);
         if (rec.unit === "tokens") return "Ŧ" + compactNum(v);
-        if (rec.unit === "points") return compactNum(v) + " pts";
+        if (rec.unit === "points") return "Ᵽ" + compactNum(v);
         return fmtMoney(v, 2);
     }
 
@@ -404,16 +404,16 @@ Item {
             if (Number(rec.spent_usd) >= 0) rows.push(["Spent", fmtMoney(rec.spent_usd, 4)]);
             rows.push(["Remaining", fmtMoney(rec.remaining_usd, 4)]);
         } else if (unit === "requests") {
-            rows.push(["Remaining", countFmt(rec.primary_remaining) + " req"]);
-            if (Number(rec.primary_limit) >= 0) rows.push(["Limit", countFmt(rec.primary_limit) + " req"]);
+            rows.push(["Remaining requests", countFmt(rec.primary_remaining) + " requests"]);
+            if (Number(rec.primary_limit) >= 0) rows.push(["Limit requests", countFmt(rec.primary_limit) + " requests"]);
             var exr = rec.extras || {};
-            if (Number(exr.free_used) >= 0) rows.push(["Used today", countFmt(exr.free_used) + " req"]);
+            if (Number(exr.free_used) >= 0) rows.push(["Used today", countFmt(exr.free_used) + " requests"]);
         } else if (unit === "tokens") {
-            rows.push(["Remaining Ŧ", "Ŧ" + countFmt(rec.primary_remaining)]);
-            if (Number(rec.primary_limit) >= 0) rows.push(["Limit Ŧ", "Ŧ" + countFmt(rec.primary_limit)]);
+            rows.push(["Remaining tokens", countFmt(rec.primary_remaining) + " tokens"]);
+            if (Number(rec.primary_limit) >= 0) rows.push(["Limit tokens", countFmt(rec.primary_limit) + " tokens"]);
         } else if (unit === "points") {
-            rows.push(["Remaining", countFmt(rec.primary_remaining) + " pts"]);
-            if (Number(rec.primary_limit) >= 0) rows.push(["Limit", countFmt(rec.primary_limit) + " pts"]);
+            rows.push(["Remaining points", countFmt(rec.primary_remaining) + " points"]);
+            if (Number(rec.primary_limit) >= 0) rows.push(["Limit points", countFmt(rec.primary_limit) + " points"]);
         }
         if (rec.scope || rec.window) {
             rows.push(["Scope / window", (rec.scope || "?") + " / " + (rec.window || "?")]);
@@ -425,7 +425,7 @@ Item {
         }
         var ex = rec.extras || {};
         if (Number(ex.cost_usd) >= 0) rows.push(["Probe ping cost", "$" + Number(ex.cost_usd).toFixed(6)]);
-        if (Number(ex.total_tokens) >= 0) rows.push(["Probe ping Ŧ", "Ŧ" + compactNum(ex.total_tokens)]);
+        if (Number(ex.total_tokens) >= 0) rows.push(["Probe ping tokens", countFmt(ex.total_tokens)]);
         if (ex.currency) rows.push(["Currency", String(ex.currency)]);
         if (ex.plan) rows.push(["Plan", String(ex.plan)]);
         if (ex.exceeded === true) rows.push(["Budget exceeded", "yes"]);
@@ -468,11 +468,11 @@ Item {
         }
         if (rec.unit === "requests") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " req" : "$--";
+                ? "Ɍ" + compactNum(rec.primary_remaining) : "$--";
         }
         if (rec.unit === "points") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " pts" : "$--";
+                ? "Ᵽ" + compactNum(rec.primary_remaining) : "$--";
         }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
@@ -1136,8 +1136,8 @@ Item {
                                 Item { Layout.fillWidth: true }
 
                                 Text {
-                                    text: root.countFmt(modelData.remaining_requests) + " req · "
-                                        + "Ŧ" + root.countFmt(modelData.remaining_tokens)
+                                    text: root.countFmt(modelData.remaining_requests) + " requests · "
+                                        + root.countFmt(modelData.remaining_tokens) + " tokens"
                                     color: root.colText
                                     font.family: root.numericFont
                                     font.bold: true

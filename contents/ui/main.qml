@@ -92,11 +92,11 @@ PlasmoidItem {
         }
         if (rec.unit === "requests") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " req" : "$--";
+                ? "Ɍ" + compactNum(rec.primary_remaining) : "$--";
         }
         if (rec.unit === "points") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
-                ? compactNum(rec.primary_remaining) + " pts" : "$--";
+                ? "Ᵽ" + compactNum(rec.primary_remaining) : "$--";
         }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
@@ -114,11 +114,11 @@ PlasmoidItem {
         }
         if (rec.unit === "requests") {
             var wr = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
-            return wr > 0 ? compactNum(wr) + " req" : "$--";
+            return wr > 0 ? "Ɍ" + compactNum(wr) : "$--";
         }
         if (rec.unit === "points") {
             var wp = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
-            return wp > 0 ? compactNum(wp) + " pts" : "$--";
+            return wp > 0 ? "Ᵽ" + compactNum(wp) : "$--";
         }
         if (rec.unit === "tokens") {
             var wt = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
