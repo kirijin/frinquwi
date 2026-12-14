@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.16"
+QUWI_VERSION = "0.2.17"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -290,7 +290,7 @@ def _remove_env_vars(names: list) -> bool:
 def default_config() -> dict:
     return {
         "panel": {"providers": ["freeinference"], "slugMode": "auto"},
-        "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys()), "activeTab": ""},
+        "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys())},
         "font": {"family": "auto"},
         "display": {"mode": "remaining", "showTotal": False, "panelUnit": "$"},
     }
@@ -313,6 +313,7 @@ def load_config() -> dict:
 
 def save_config_patch(patch: dict) -> bool:
     cfg = load_config()
+    (cfg.get("popup") or {}).pop("activeTab", None)
     for section, values in patch.items():
         if isinstance(values, dict):
             cfg.setdefault(section, {}).update(values)
@@ -451,15 +452,16 @@ def build_output(state: dict, cached: bool) -> dict:
     primary = pick_primary(state)
     records = state.get("providers") or {}
     any_ok = any(isinstance(r, dict) and r.get("ok") for r in records.values())
+    cfg = load_config()
     out = {
         "ok": any_ok,
         "cached": cached,
         "primary": primary,
         "providers": records,
         "configured": configured_ids(),
-        "config": load_config(),
+        "config": cfg,
         "fonts": probe_fonts(),
-        "alarm": compute_alarm(state, load_config()),
+        "alarm": compute_alarm(state, cfg),
         "error": "" if any_ok else "no cached quota yet; press Refresh",
     }
     out.update(legacy_mirror(state))
@@ -1069,7 +1071,6 @@ def main() -> int:
         "--set-slug-mode": ("panel", "slugMode", lambda v: v if v in ("auto", "always", "never") else None),
         "--set-tab-order": ("popup", "tabOrder", lambda v: v if v in ("alpha", "manual") else None),
         "--set-tab-list": ("popup", "order", lambda v: [p for p in v.split(",") if p in PROVIDERS]),
-        "--set-active-tab": ("popup", "activeTab", lambda v: v),
         "--set-font": ("font", "family", lambda v: v if v in ("auto", "blexmono", "firacode", "inter", "system") else None),
         "--set-display-mode": ("display", "mode", lambda v: v if v in ("remaining", "used") else None),
         "--set-show-total": ("display", "showTotal", lambda v: v == "1"),

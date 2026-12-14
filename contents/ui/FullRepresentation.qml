@@ -103,9 +103,7 @@ Item {
             return;
         }
         if (tabIds.indexOf(currentTab) < 0) {
-            var wanted = (config.popup && config.popup.activeTab) || "";
-            currentTab = (wanted === "settings" || tabIds.indexOf(wanted) >= 0)
-                ? wanted : (tabIds.length ? tabIds[0] : "settings");
+            currentTab = tabIds.length ? tabIds[0] : "settings";
         }
     }
 
@@ -146,6 +144,10 @@ Item {
 
     function countFmt(v) {
         return (isFinite(Number(v)) && Number(v) >= 0) ? Number(v).toLocaleString() : "--";
+    }
+
+    function panelUnit() {
+        return (config.display && config.display.panelUnit) || "$";
     }
 
     function displayMode() {
@@ -868,13 +870,18 @@ Item {
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {
-                        model: ["$", "Ŧ", "%"]
+                        model: [
+                            { "value": "$", "label": "$/Ŧ" },
+                            { "value": "%", "label": "%" }
+                        ]
 
                         PlasmaComponents.Button {
-                            text: modelData
+                            text: modelData.label
                             checkable: true
-                            checked: ((full.config.display && full.config.display.panelUnit) || "$") === modelData
-                            onClicked: full.panelUnitChanged(modelData)
+                            checked: modelData.value === "%"
+                                ? full.panelUnit() === "%"
+                                : full.panelUnit() !== "%"
+                            onClicked: full.panelUnitChanged(modelData.value)
                         }
                     }
                 }

@@ -26,7 +26,6 @@ Item {
     property var providers: ({})
     property var configured: []
     property var config: ({})
-    property var fonts: ({})
     property bool loading: false
     property string errorText: ""
     property var alarm: []
@@ -200,9 +199,7 @@ Item {
             return;
         }
         if (tabIds.indexOf(currentTab) < 0) {
-            var wanted = (config.popup && config.popup.activeTab) || "";
-            currentTab = (wanted === "settings" || tabIds.indexOf(wanted) >= 0)
-                ? wanted : (tabIds.length ? tabIds[0] : "settings");
+            currentTab = tabIds.length ? tabIds[0] : "settings";
         }
     }
 
@@ -517,7 +514,6 @@ Item {
     function applyState(data) {
         if (data.config) config = data.config;
         if (data.configured) configured = data.configured;
-        if (data.fonts) fonts = data.fonts;
         if (data.providers) {
             providers = data.providers;
             errorText = "";
@@ -602,6 +598,19 @@ Item {
         running: popup.visible
         repeat: true
         onTriggered: root.nowMs = Date.now()
+    }
+
+    Timer {
+        interval: 30000
+        running: root.loading
+        repeat: false
+        onTriggered: {
+            if (root.loading) {
+                root.loading = false;
+                root.pendingKind = "";
+                root.errorText = "Quota helper timed out";
+            }
+        }
     }
 
     Component.onCompleted: {
@@ -1272,15 +1281,18 @@ Item {
                         RowLayout {
                             spacing: 6
 
-                            Repeater {
-                                model: ["$", "Ŧ", "%"]
+                            Btn {
+                                label: "$/Ŧ"
+                                active: root.panelUnit() !== "%"
+                                ok: !root.loading
+                                onClicked: root.runAction(["--set-panel-unit", "$"], "config")
+                            }
 
-                                Btn {
-                                    label: modelData
-                                    active: ((root.config.display && root.config.display.panelUnit) || "$") === modelData
-                                    ok: !root.loading
-                                    onClicked: root.runAction(["--set-panel-unit", modelData], "config")
-                                }
+                            Btn {
+                                label: "%"
+                                active: root.panelUnit() === "%"
+                                ok: !root.loading
+                                onClicked: root.runAction(["--set-panel-unit", "%"], "config")
                             }
                         }
                     }
