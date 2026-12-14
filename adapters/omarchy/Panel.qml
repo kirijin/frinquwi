@@ -79,6 +79,7 @@ Panel {
     property bool loading: false
     property string errorText: ""
     property var alarm: []
+    property var updateInfo: ({})
 
     readonly property string panelIndicator: (config.display && config.display.panelIndicator) || "none"
 
@@ -296,6 +297,23 @@ Panel {
         var m = Math.floor((totalSec % 3600) / 60);
         var s = totalSec % 60;
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
+    }
+
+    function updateStatusText() {
+        var u = updateInfo || {};
+        if (u.action === "update-check") {
+            if (!u.ok) return u.error ? String(u.error) : "Update check failed";
+            if (u.update_available) {
+                return "Version " + String(u.latest) + " available (current " + String(u.current || "") + ")"
+                    + (u.verified === true ? " — signature verified" : u.verified === false ? " — signature NOT verified" : "");
+            }
+            return "Up to date (" + String(u.current || "") + ")";
+        }
+        if (u.action === "update") {
+            if (!u.ok) return u.error ? String(u.error) : "Update failed";
+            return "Updated to " + String(u.to || u.latest || "") + " — restart shell to apply";
+        }
+        return "";
     }
 
     function notesFor(rec) {
@@ -529,6 +547,10 @@ Panel {
         pendingKind = "";
         if (!data) {
             errorText = "Quota helper failed";
+            return;
+        }
+        if (kind === "updatecheck" || kind === "updateapply") {
+            updateInfo = data || {};
             return;
         }
         if (kind === "store" || kind === "config") {
@@ -873,6 +895,12 @@ Panel {
                     spacing: 2
                     visible: root.notesFor(root.currentRecord).length > 0
 
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: root.sepCol
+                    }
+
                     Text {
                         text: "Notes"
                         color: root.foreground
@@ -1048,6 +1076,12 @@ Panel {
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: root.sepCol
+                }
+
                 Text {
                     text: "Provider slug on the panel"
                     color: root.foreground
@@ -1219,6 +1253,38 @@ Panel {
                         ok: !root.loading
                         onClicked: root.runAction(["--set-panel-unit", "%"], "config")
                     }
+                    }
+
+                    Text {
+                    text: "Updates"
+                    color: root.foreground
+                    font.bold: true
+                    }
+
+                    RowLayout {
+                    spacing: 6
+
+                    Btn {
+                        label: "Check for updates"
+                        ok: !root.loading
+                        onClicked: root.runAction(["--check-update"], "updatecheck")
+                    }
+
+                    Btn {
+                        label: "Install " + String(root.updateInfo.latest || "")
+                        visible: root.updateInfo && root.updateInfo.update_available === true
+                        ok: !root.loading
+                        onClicked: root.runAction(["--apply-update"], "updateapply")
+                    }
+                    }
+
+                    Text {
+                    Layout.fillWidth: true
+                    visible: root.updateStatusText() !== ""
+                    text: root.updateStatusText()
+                    color: root.dim
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
                     }
 
                     Text {

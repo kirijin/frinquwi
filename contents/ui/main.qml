@@ -151,6 +151,7 @@ PlasmoidItem {
     readonly property var panelTokens: buildPanelTokens()
     property var alarm: []
     property string pendingProvider: ""
+    property var updateInfo: ({})
 
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground
     toolTipMainText: remaining >= 0 ? "$" + remaining.toFixed(2) + " " + i18n("remaining today") : i18n("FreeInference quota")
@@ -178,6 +179,7 @@ PlasmoidItem {
 
     fullRepresentation: FullRepresentation {
         wantedTab: root.pendingProvider
+        updateInfo: root.updateInfo
         providers: root.providers
         configured: root.configured
         config: root.config
@@ -196,6 +198,8 @@ PlasmoidItem {
         onDisplayTotalChanged: function (on) { root.startHelper(root.helperCommand("--set-show-total " + (on ? "1" : "0"))); }
         onPanelUnitChanged: function (u) { root.startHelper(root.helperCommand("--set-panel-unit " + u)); }
         onPanelIndicatorChanged: function (s) { root.startHelper(root.helperCommand("--set-panel-indicator " + s)); }
+        onUpdateCheckRequested: root.startHelper(root.helperCommand("--check-update"))
+        onUpdateApplyRequested: root.startHelper(root.helperCommand("--apply-update"))
         // Active tab is local UI state only; switching tabs never calls the helper.
     }
 
@@ -340,6 +344,13 @@ PlasmoidItem {
     }
 
     function applyData(data) {
+        if (data && (data.action === "update-check" || data.action === "update")) {
+            updateInfo = data;
+            if (data.action === "update" && data.ok) {
+                loadCached();
+            }
+            return;
+        }
         if (data && (data.action === "store" || data.action === "remove" || data.action === "config")) {
             if (data.ok) {
                 errorText = "";

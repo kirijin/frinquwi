@@ -30,6 +30,8 @@ Item {
     signal displayTotalChanged(bool on)
     signal panelUnitChanged(string unit)
     signal panelIndicatorChanged(string style)
+    signal updateCheckRequested
+    signal updateApplyRequested
 
     implicitWidth: Kirigami.Units.gridUnit * 28
     implicitHeight: Kirigami.Units.gridUnit * 24
@@ -103,6 +105,7 @@ Item {
     property string currentTab: ""
     property string wantedTab: ""
     onWantedTabChanged: if (wantedTab) currentTab = wantedTab;
+    property var updateInfo: ({})
     property string tabBeforeSettings: ""
 
     function ensureTab() {
@@ -242,6 +245,22 @@ Item {
         var m = Math.floor((totalSec % 3600) / 60);
         var s = totalSec % 60;
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
+    }
+
+    function updateStatusText() {
+        var u = updateInfo || {};
+        if (u.action === "update-check") {
+            if (!u.ok) return u.error ? String(u.error) : i18n("Update check failed");
+            if (u.update_available) {
+                return i18n("Version %1 available (current %2)%3", String(u.latest), String(u.current || ""), u.verified === true ? i18n(" — signature verified") : u.verified === false ? i18n(" — signature NOT verified") : "");
+            }
+            return i18n("Up to date (%1)", String(u.current || ""));
+        }
+        if (u.action === "update") {
+            if (!u.ok) return u.error ? String(u.error) : i18n("Update failed");
+            return i18n("Updated to %1 — restart plasmashell to apply", String(u.to || u.latest || ""));
+        }
+        return "";
     }
 
     function notesFor(rec) {
@@ -594,6 +613,12 @@ Item {
                     spacing: Kirigami.Units.smallSpacing / 2
                     visible: full.notesFor(full.currentRecord).length > 0
 
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                    }
+
                     Text {
                         text: i18n("Notes")
                         color: Kirigami.Theme.textColor
@@ -755,6 +780,12 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                }
+
                 Text {
                     text: i18n("Provider slug on the panel")
                     color: Kirigami.Theme.textColor
@@ -909,6 +940,38 @@ Item {
                     text: i18n("Show total next to amount")
                     checked: full.showTotal()
                     onToggled: full.displayTotalChanged(checked)
+                }
+
+                Text {
+                    text: i18n("Updates")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents.Button {
+                        text: i18n("Check for updates")
+                        enabled: !full.loading
+                        onClicked: full.updateCheckRequested()
+                    }
+
+                    PlasmaComponents.Button {
+                        visible: full.updateInfo && full.updateInfo.update_available === true
+                        text: i18n("Install %1", String(full.updateInfo.latest || ""))
+                        enabled: !full.loading
+                        onClicked: full.updateApplyRequested()
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: full.updateStatusText() !== ""
+                    text: full.updateStatusText()
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.85
+                    wrapMode: Text.Wrap
                 }
 
                 Text {

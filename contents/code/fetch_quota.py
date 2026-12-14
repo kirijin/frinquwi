@@ -19,17 +19,20 @@ import json
 import os
 import pwd
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.24"
+QUWI_VERSION = "0.2.25"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -480,6 +483,7 @@ def build_output(state: dict, cached: bool) -> dict:
         "config": cfg,
         "fonts": probe_fonts(),
         "alarm": compute_alarm(state, cfg),
+        "version": QUWI_VERSION,
         "error": "" if any_ok else "no cached quota yet; press Refresh",
     }
     out.update(legacy_mirror(state))
@@ -802,7 +806,7 @@ def fetch_vercel(token: str) -> dict:
     })
     spent = None
     if isinstance(data, dict):
-        for k in ("total_spent", "spent", "usage"):
+        for k in ("total_used", "total_spent", "spent", "usage"):
             spent = _float_or_none(data.get(k))
             if spent is not None:
                 break
@@ -1132,6 +1136,107 @@ def doctor_output() -> dict:
     }
 
 
+def _parse_semver(tag: str):
+    parts = tag[1:].split(".") if tag.startswith("v") else tag.split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        return None
+
+
+def _latest_release():
+    data = http_json("GET", "https://api.github.com/repos/kirijin/quwi/tags?per_page=20", "")
+    best = ""
+    best_key = None
+    best_sha = ""
+    for t in (data if isinstance(data, list) else []):
+        if not isinstance(t, dict):
+            continue
+        name = str(t.get("name", ""))
+        key = _parse_semver(name)
+        if key is None:
+            continue
+        if best_key is None or key > best_key:
+            best_key = key
+            best = name
+            best_sha = str((t.get("object") or {}).get("sha", ""))
+    return best, best_sha
+
+
+def _tag_verified(tag_name: str, tag_sha: str = ""):
+    try:
+        sha = tag_sha
+        if not sha:
+            ref = http_json("GET", f"https://api.github.com/repos/kirijin/quwi/git/ref/tags/{tag_name}", "")
+            sha = str((ref.get("object") or {}).get("sha", "")) if isinstance(ref, dict) else ""
+        if not sha:
+            return None
+        obj = http_json("GET", f"https://api.github.com/repos/kirijin/quwi/git/tags/{sha}", "")
+        ver = obj.get("verification") if isinstance(obj, dict) else None
+        if isinstance(ver, dict) and "verified" in ver:
+            return bool(ver["verified"])
+    except ProviderError:
+        pass
+    return None
+
+
+def _download_bytes(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return resp.read(16 * 1024 * 1024)
+
+
+def check_update() -> dict:
+    latest, sha = _latest_release()
+    if not latest:
+        return {"ok": False, "action": "update-check", "error": "no release tags found"}
+    cur = _parse_semver("v" + QUWI_VERSION)
+    lat = _parse_semver(latest)
+    return {"ok": True, "action": "update-check", "current": QUWI_VERSION, "latest": latest,
+            "update_available": bool(cur is not None and lat is not None and lat > cur),
+            "verified": _tag_verified(latest, sha)}
+
+
+def apply_update() -> dict:
+    latest, sha = _latest_release()
+    if not latest:
+        return {"ok": False, "action": "update", "error": "no release tags found"}
+    verified = _tag_verified(latest, sha)
+    if verified is False:
+        return {"ok": False, "action": "update", "to": latest, "verified": False,
+                "error": f"tag {latest} signature NOT verified by GitHub; refusing to install"}
+    tmp = tempfile.mkdtemp(prefix="quwi-update-")
+    try:
+        blob = _download_bytes(f"https://github.com/kirijin/quwi/archive/refs/tags/{latest}.tar.gz")
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
+            try:
+                tf.extractall(tmp, filter="data")
+            except TypeError:
+                for m in tf.getmembers():
+                    if m.name.startswith("/") or ".." in Path(m.name).parts:
+                        raise ProviderError("unsafe tarball member path")
+                tf.extractall(tmp)
+        roots = [p for p in Path(tmp).iterdir() if p.is_dir()]
+        root = roots[0] if len(roots) == 1 else None
+        installer = (root / "install.sh") if root else None
+        if not installer or not installer.is_file():
+            return {"ok": False, "action": "update", "to": latest, "verified": verified,
+                    "error": "extracted release has no install.sh"}
+        proc = subprocess.run(["/bin/sh", str(installer)], cwd=str(root),
+                              capture_output=True, text=True, timeout=180)
+        tail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-400:]
+        return {"ok": proc.returncode == 0, "action": "update", "from": QUWI_VERSION, "to": latest,
+                "verified": verified, "install_tail": tail,
+                "error": "" if proc.returncode == 0 else f"installer exited {proc.returncode}"}
+    except Exception as exc:
+        return {"ok": False, "action": "update", "to": latest, "verified": verified,
+                "error": f"{type(exc).__name__}: {exc}"[:220]}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> int:
     args = sys.argv[1:]
 
@@ -1206,6 +1311,18 @@ def main() -> int:
             save_config_patch({section: {key: value}})
             emit({"ok": True, "action": "config"})
             return 0
+
+    if "--check-update" in args:
+        try:
+            emit(check_update())
+        except Exception as exc:
+            emit({"ok": False, "action": "update-check",
+                  "error": f"{type(exc).__name__}: {exc}"[:200]})
+        return 0
+
+    if "--apply-update" in args:
+        emit(apply_update())
+        return 0
 
     if "--doctor" in args:
         emit(doctor_output())
