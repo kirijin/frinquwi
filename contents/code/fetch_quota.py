@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.17"
+QUWI_VERSION = "0.2.18"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -563,6 +563,46 @@ def fetch_openrouter(token: str) -> dict:
     rec = base_record("openrouter")
     budget = d.get("effective_budget") if isinstance(d.get("effective_budget"), dict) else {}
     free_req = d.get("free_model_daily_requests") if isinstance(d.get("free_model_daily_requests"), dict) else {}
+    extras = {
+        "is_free_tier": bool(d.get("is_free_tier")),
+        "usage_daily": _num_or(d.get("usage_daily")),
+        "usage_weekly": _num_or(d.get("usage_weekly")),
+        "usage_monthly": _num_or(d.get("usage_monthly")),
+        "free_used": _num_or(free_req.get("used")),
+        "free_limit": _num_or(free_req.get("limit")),
+        "free_remaining": _num_or(free_req.get("remaining")),
+        "key_limit": _num_or(d.get("limit")),
+        "key_remaining": _num_or(d.get("limit_remaining")),
+    }
+    # Account balance (credits endpoint) is the spendable truth; the
+    # key endpoint's limit_remaining is only headroom under the key cap.
+    credits_total = None
+    credits_spent = None
+    try:
+        cdata = http_json("GET", "https://openrouter.ai/api/v1/credits", token)
+        cd = cdata.get("data") if isinstance(cdata, dict) else None
+        if isinstance(cd, dict):
+            credits_total = _float_or_none(cd.get("total_credits"))
+            credits_spent = _float_or_none(cd.get("total_usage"))
+    except ProviderError:
+        pass
+    if credits_total is not None:
+        spent_c = credits_spent if credits_spent is not None else 0.0
+        remaining_c = max(0.0, credits_total - spent_c)
+        rec.update({
+            "remaining_usd": remaining_c,
+            "limit_usd": credits_total,
+            "spent_usd": spent_c,
+            "primary_remaining": remaining_c,
+            "primary_limit": credits_total,
+            "window": str(budget.get("reset_interval", "") or ""),
+            "reset_at": str(budget.get("resets_at", "") or ""),
+        })
+        if extras["key_limit"] >= 0 and extras["key_limit"] != credits_total:
+            extras["note"] = (f"Account balance from credits endpoint; key limit ${extras['key_limit']:g}, "
+                              f"key remaining ${extras['key_remaining']:g}.")
+        rec["extras"] = extras
+        return rec
     remaining_usd = _float_or_none(budget.get("remaining_usd"))
     if remaining_usd is None:
         remaining_usd = _float_or_none(d.get("limit_remaining"))
@@ -587,15 +627,7 @@ def fetch_openrouter(token: str) -> dict:
         })
     else:
         raise ProviderError("no quota fields in /key response")
-    rec["extras"] = {
-        "is_free_tier": bool(d.get("is_free_tier")),
-        "usage_daily": _num_or(d.get("usage_daily")),
-        "usage_weekly": _num_or(d.get("usage_weekly")),
-        "usage_monthly": _num_or(d.get("usage_monthly")),
-        "free_used": _num_or(free_req.get("used")),
-        "free_limit": _num_or(free_req.get("limit")),
-        "free_remaining": _num_or(free_req.get("remaining")),
-    }
+    rec["extras"] = extras
     return rec
 
 

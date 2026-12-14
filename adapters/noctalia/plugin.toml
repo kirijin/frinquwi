@@ -1,6 +1,6 @@
 id = "kirijin/quwi"
 name = "quwi — Quota Widget"
-version = "0.2.17"
+version = "0.2.18"
 plugin_api = 24
 author = "kirijin"
 license = "AGPL-3.0-or-later"

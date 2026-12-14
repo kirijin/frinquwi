@@ -10,7 +10,7 @@
             { "Name": "Pavel" }
         ],
         "License": "AGPL-3.0-or-later",
-        "Version": "0.2.17"
+        "Version": "0.2.18"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainCategory": "Miscellaneous"
