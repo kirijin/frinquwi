@@ -9,6 +9,9 @@ OpenRouter, Nous Portal, OpenCode, DeepSeek, Vercel, Cerebras, Groq,
 Kilo Code, Poe and Cohere: import a key per provider, tick the ones
 you want on the panel.
 
+Supports KDE Plasma, Quickshell, Waybar (Hyprland/Niri), GNOME Shell 
+and Noctalia
+
 ## Install
 
 ```sh
