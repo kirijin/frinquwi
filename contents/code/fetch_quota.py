@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.20"
+QUWI_VERSION = "0.2.21"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response

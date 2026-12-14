@@ -153,8 +153,8 @@ Item {
 
                 Rectangle {
                     visible: compact.indUnder
-                    x: amountLabel.x
-                    anchors.top: amountLabel.bottom
+                    x: tokenRowInner.x + amountLabel.x
+                    anchors.top: tokenRowInner.bottom
                     anchors.topMargin: 2
                     width: amountMetrics.width
                     height: 3
