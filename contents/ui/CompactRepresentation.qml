@@ -11,8 +11,17 @@ Item {
     property var tokens: []
     property string numericFont: "monospace"
     property var alarm: []
+    property string panelIndicator: "none"
 
     signal providerClicked(string pid)
+
+    function accentFor(f) {
+        return f < 0 ? "#808080" : (f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d"));
+    }
+
+    readonly property real indBarW: panelIndicator === "circle" ? 6 : 3
+    readonly property bool indSide: panelIndicator === "circle" || panelIndicator === "left" || panelIndicator === "right"
+    readonly property bool indUnder: panelIndicator === "under"
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
@@ -39,10 +48,12 @@ Item {
                 id: tokenRow
 
                 readonly property var token: modelData
+                readonly property string accentColor: compact.accentFor(token.frac === undefined ? -1 : token.frac)
 
                 implicitWidth: amountMetrics.width
                     + (token.slugText ? slugMetrics.width + tokenRowInner.spacing : 0)
-                implicitHeight: amountLabel.implicitHeight
+                    + (compact.indSide ? compact.indBarW + tokenRowInner.spacing : 0)
+                implicitHeight: amountLabel.implicitHeight + (compact.indUnder ? 5 : 0)
 
                 TextMetrics {
                     id: amountMetrics
@@ -72,6 +83,39 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                     }
 
+                    Item {
+                        visible: compact.panelIndicator === "circle" || compact.panelIndicator === "left"
+                        implicitWidth: compact.indBarW
+                        implicitHeight: amountLabel.implicitHeight
+
+                        Rectangle {
+                            visible: compact.panelIndicator === "circle"
+                            anchors.centerIn: parent
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: tokenRow.accentColor
+                        }
+
+                        Rectangle {
+                            visible: compact.panelIndicator === "left"
+                            anchors.fill: parent
+                            radius: 1.5
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.25
+                        }
+
+                        Rectangle {
+                            visible: compact.panelIndicator === "left" && tokenRow.token.frac >= 0
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: parent.height * Math.max(0, Math.min(1, tokenRow.token.frac || 0))
+                            radius: 1.5
+                            color: tokenRow.accentColor
+                        }
+                    }
+
                     Text {
                         id: amountLabel
                         text: tokenRow.token.amountText || "$--"
@@ -81,6 +125,50 @@ Item {
                         font.pixelSize: ((Kirigami.Units.fontSize * 5) / 4) | 0
                         font.bold: true
                         verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Item {
+                        visible: compact.panelIndicator === "right"
+                        implicitWidth: compact.indBarW
+                        implicitHeight: amountLabel.implicitHeight
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 1.5
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.25
+                        }
+
+                        Rectangle {
+                            visible: tokenRow.token.frac >= 0
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: parent.height * Math.max(0, Math.min(1, tokenRow.token.frac || 0))
+                            radius: 1.5
+                            color: tokenRow.accentColor
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: compact.indUnder
+                    x: amountLabel.x
+                    anchors.top: amountLabel.bottom
+                    anchors.topMargin: 2
+                    width: amountMetrics.width
+                    height: 3
+                    radius: 1.5
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.25
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width * (tokenRow.token.frac >= 0 ? Math.max(0, Math.min(1, tokenRow.token.frac)) : 0)
+                        radius: 1.5
+                        color: tokenRow.accentColor
                     }
                 }
 

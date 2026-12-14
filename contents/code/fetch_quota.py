@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.19"
+QUWI_VERSION = "0.2.20"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -116,6 +116,24 @@ PROVIDERS = {
         "key_hint": "Kilo dashboard -> API Keys -> create a Gateway key. Kilo exposes per-request cost only, no remaining balance.",
         "key_url": "https://kilo.ai/docs/getting-started/setup-authentication",
         "aliases": ["kilo", "kilocode", "gateway"],
+    },
+    "poe": {
+        "label": "Poe", "slug": "PO",
+        "env": ["POE_API_KEY"],
+        "kind": "get",
+        "url": "https://api.poe.com/usage/current_balance",
+        "key_hint": "poe.com/api/keys -> create an API key.",
+        "key_url": "https://poe.com/api/keys",
+        "aliases": ["poe"],
+    },
+    "cohere": {
+        "label": "Cohere", "slug": "CO",
+        "env": ["COHERE_API_KEY"],
+        "kind": "get",
+        "url": "https://api.cohere.com/v2/models",
+        "key_hint": "Cohere dashboard -> API Keys -> create a key.",
+        "key_url": "https://dashboard.cohere.com/api-keys",
+        "aliases": ["cohere"],
     },
 }
 
@@ -292,7 +310,7 @@ def default_config() -> dict:
         "panel": {"providers": ["freeinference"], "slugMode": "auto"},
         "popup": {"tabOrder": "alpha", "order": list(PROVIDERS.keys())},
         "font": {"family": "auto"},
-        "display": {"mode": "remaining", "showTotal": False, "panelUnit": "$"},
+        "display": {"mode": "remaining", "showTotal": False, "panelUnit": "$", "panelIndicator": "none"},
     }
 
 
@@ -863,6 +881,56 @@ def fetch_headers(pid: str, token: str) -> dict:
     return rec
 
 
+def fetch_poe(token: str) -> dict:
+    data = http_json("GET", "https://api.poe.com/usage/current_balance", token)
+    bal = _float_or_none(data.get("current_point_balance")) if isinstance(data, dict) else None
+    if bal is None:
+        raise ProviderError("no balance in Poe response")
+    rec = base_record("poe")
+    reset_at = ""
+    nxt = _float_or_none(data.get("next_daily_grant_time"))
+    if nxt:
+        reset_at = datetime.fromtimestamp(nxt / 1_000_000, tz=timezone.utc).isoformat()
+    rec.update({
+        "unit": "points",
+        "primary_remaining": bal,
+        "primary_limit": -1.0,
+        "reset_at": reset_at,
+        "window": "points balance",
+        "scope": "account",
+    })
+    rec["extras"] = {
+        "plan_points": _num_or(data.get("plan_points_balance")),
+        "addon_points": _num_or(data.get("addon_point_balance")),
+        "total_usd": str(data.get("total_balance_usd", "")),
+        "next_daily_grant": _num_or(data.get("next_daily_grant_amount")),
+    }
+    return rec
+
+
+def fetch_cohere(token: str) -> dict:
+    _status, headers, _text = http("GET", "https://api.cohere.com/v2/models", token)
+    rem = _float_or_none(headers.get("x-trial-endpoint-call-remaining"))
+    lim = _float_or_none(headers.get("x-trial-endpoint-call-limit"))
+    window = "trial calls"
+    if rem is None:
+        rem = _float_or_none(headers.get("x-endpoint-monthly-call-remaining"))
+        lim = _float_or_none(headers.get("x-endpoint-monthly-call-limit"))
+        window = "month"
+    if rem is None:
+        raise ProviderError("no rate-limit headers in Cohere response")
+    rec = base_record("cohere")
+    rec.update({
+        "unit": "requests",
+        "primary_remaining": rem,
+        "primary_limit": lim if lim is not None else -1.0,
+        "window": window,
+        "scope": "api calls",
+        "extras": {"note": "Remaining calls read from response headers; this check itself counts as one call."},
+    })
+    return rec
+
+
 FETCHERS = {
     "freeinference": fetch_freeinference,
     "openrouter": fetch_openrouter,
@@ -872,6 +940,8 @@ FETCHERS = {
     "vercel": fetch_vercel,
     "cerebras": lambda t: fetch_headers("cerebras", t),
     "groq": lambda t: fetch_headers("groq", t),
+    "poe": fetch_poe,
+    "cohere": fetch_cohere,
 }
 
 
@@ -1107,6 +1177,7 @@ def main() -> int:
         "--set-display-mode": ("display", "mode", lambda v: v if v in ("remaining", "used") else None),
         "--set-show-total": ("display", "showTotal", lambda v: v == "1"),
         "--set-panel-unit": ("display", "panelUnit", lambda v: v if v in ("$", "Ŧ", "%") else None),
+        "--set-panel-indicator": ("display", "panelIndicator", lambda v: v if v in ("none", "circle", "left", "right", "under") else None),
     }
     for flag, (section, key, conv) in set_flags.items():
         if flag in args or any(a.startswith(flag + "=") for a in args):

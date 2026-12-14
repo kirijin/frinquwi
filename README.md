@@ -4,7 +4,7 @@
 
 I built quwi because checking your remaining quota meant opening a browser tab every time. It sits in your panel as a compact number, something like `$37.02`, and clicking it opens the full picture without leaving the desktop.
 
-One widget tracks quotas from FreeInference, OpenRouter, Nous Portal, OpenCode, DeepSeek, Vercel AI Gateway, Cerebras, Groq and Kilo Code. You import a key per provider and tick the ones you want on the panel.
+One widget tracks quotas from FreeInference, OpenRouter, Nous Portal, OpenCode, DeepSeek, Vercel, Cerebras, Groq, Kilo Code, Poe and Cohere. You import a key per provider and tick the ones you want on the panel.
 
 ## Install
 
@@ -18,7 +18,7 @@ The installer probes your running shell first, then installs the matching adapte
 
 No key ships with this repo. Copy a key, open the popup, press the gear button and use the Import button on that provider's row in Settings. Nothing is read until you press it. The helper probes the copied token against that provider with a read-only request and stores it only if the probe succeeds. Each row also has a `!` button that opens the exact page where you get that key.
 
-Manual setup works too. Create `~/.config/quwi/.env` with one variable per provider (`FREEINFERENCE_API_KEY`, `OPENROUTER_API_KEY`, `OPENCODE_CONSOLE_API_KEY`, `NOUS_API_KEY`, `DEEPSEEK_API_KEY`, `AI_GATEWAY_API_KEY`, `CEREBRAS_API_KEY`, `GROQ_API_KEY`, `KILOCODE_API_KEY`) and `chmod 600` it. OpenCode needs a Console key on an owner or admin account with budgets:read and usage:read enabled, not your Zen inference key. Nous needs your Hermes agent key or OAuth token rather than a portal API key. Kilo can be imported, but it only exposes per-request cost, so it has no remaining balance to show.
+Manual setup works too. Create `~/.config/quwi/.env` with one variable per provider (`FREEINFERENCE_API_KEY`, `OPENROUTER_API_KEY`, `OPENCODE_CONSOLE_API_KEY`, `NOUS_API_KEY`, `DEEPSEEK_API_KEY`, `AI_GATEWAY_API_KEY`, `CEREBRAS_API_KEY`, `GROQ_API_KEY`, `KILOCODE_API_KEY`, `POE_API_KEY`, `COHERE_API_KEY`) and `chmod 600` it. OpenCode needs a Console key on an owner or admin account with budgets:read and usage:read enabled, not your Zen inference key. Nous needs your Hermes agent key or OAuth token rather than a portal API key. Kilo can be imported, but it only exposes per-request cost, so it has no remaining balance to show.
 
 Keys are read at runtime only and never printed. They live in that one private env file while the widget itself stores nothing, and KWallet has no QML binding plasmoids can call, which is why the file exists at all. Please don't commit your `.env` anywhere, since the repo's `.gitignore` covers it but git history is forever.
 

@@ -30,6 +30,8 @@ Item {
     property string errorText: ""
     property var alarm: []
 
+    readonly property string panelIndicator: (config.display && config.display.panelIndicator) || "none"
+
     // ---- theme following (Omarchy colors.toml, else pywal, else defaults) ----
     readonly property string homeDir: Quickshell.env("HOME") || ""
     property color colBg: "#24242e"
@@ -251,6 +253,7 @@ Item {
 
     function spentText(rec) {
         if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "points") return "--";
         if (rec.unit === "requests" || rec.unit === "tokens") {
             var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
                 ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
@@ -276,6 +279,8 @@ Item {
             base = compactNum(rec.primary_remaining) + " req";
         } else if (rec.unit === "tokens") {
             base = "Ŧ" + compactNum(rec.primary_remaining);
+        } else if (rec.unit === "points") {
+            base = compactNum(rec.primary_remaining) + " pts";
         } else {
             base = fmtMoney(rec.remaining_usd, 4);
         }
@@ -298,8 +303,13 @@ Item {
         var rec = providers[id] || null;
         if (!rec) return "$--";
         if (rec.ok === false) return "unavailable";
-        if (rec.unit === "tokens") return "Ŧ" + compactNum(rec.primary_remaining);
-        if (rec.unit === "requests") return compactNum(rec.primary_remaining);
+        if (rec.unit === "tokens" || rec.unit === "points" || rec.unit === "requests") {
+            var base = rec.unit === "tokens" ? "Ŧ" + compactNum(rec.primary_remaining)
+                : rec.unit === "points" ? compactNum(rec.primary_remaining) + " pts"
+                : compactNum(rec.primary_remaining);
+            var pf = fracOf(rec);
+            return pf >= 0 ? base + " · " + Math.floor(pf * 100) + "%" : base;
+        }
         var amt = Number(rec.remaining_usd);
         if (!isFinite(amt) || amt < 0) return "$--";
         var base = "$" + Math.floor(amt);
@@ -324,6 +334,7 @@ Item {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
         if (rec.unit === "tokens") return "Ŧ" + compactNum(v);
+        if (rec.unit === "points") return compactNum(v) + " pts";
         return fmtMoney(v, 2);
     }
 
@@ -368,6 +379,9 @@ Item {
         } else if (unit === "tokens") {
             rows.push(["Remaining Ŧ", "Ŧ" + countFmt(rec.primary_remaining)]);
             if (Number(rec.primary_limit) >= 0) rows.push(["Limit Ŧ", "Ŧ" + countFmt(rec.primary_limit)]);
+        } else if (unit === "points") {
+            rows.push(["Remaining", countFmt(rec.primary_remaining) + " pts"]);
+            if (Number(rec.primary_limit) >= 0) rows.push(["Limit", countFmt(rec.primary_limit) + " pts"]);
         }
         if (rec.scope || rec.window) {
             rows.push(["Scope / window", (rec.scope || "?") + " / " + (rec.window || "?")]);
@@ -425,6 +439,10 @@ Item {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
                 ? compactNum(rec.primary_remaining) + " req" : "$--";
         }
+        if (rec.unit === "points") {
+            return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
+                ? compactNum(rec.primary_remaining) + " pts" : "$--";
+        }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
                 ? "Ŧ" + compactNum(rec.primary_remaining) : "$--";
@@ -443,6 +461,7 @@ Item {
                 "id": id,
                 "slugText": showSlug ? (m ? m.slug : id) : "",
                 "amountText": amountText(providers[id] || null),
+                "frac": fracOf(providers[id] || null),
                 "dim": !((providers[id] || null) && providers[id].ok !== false)
             };
         });
@@ -700,13 +719,91 @@ Item {
                             font.bold: true
                         }
 
+                        Item {
+                            visible: root.panelIndicator === "circle" || root.panelIndicator === "left"
+                            implicitWidth: root.panelIndicator === "circle" ? 7 : 3
+                            implicitHeight: amountLabel.implicitHeight
+
+                            Rectangle {
+                                visible: root.panelIndicator === "circle"
+                                anchors.centerIn: parent
+                                width: 7
+                                height: 7
+                                radius: 3.5
+                                color: root.accentFor(modelData.frac === undefined ? -1 : modelData.frac)
+                            }
+
+                            Rectangle {
+                                visible: root.panelIndicator === "left"
+                                anchors.fill: parent
+                                radius: 1.5
+                                color: root.colText
+                                opacity: 0.25
+                            }
+
+                            Rectangle {
+                                visible: root.panelIndicator === "left" && modelData.frac >= 0
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: parent.height * Math.max(0, Math.min(1, modelData.frac || 0))
+                                radius: 1.5
+                                color: root.accentFor(modelData.frac)
+                            }
+                        }
+
                         Text {
+                            id: amountLabel
                             text: modelData.amountText || "$--"
                             color: root.colText
                             opacity: modelData.dim ? 0.55 : 1.0
                             font.family: root.numericFont
                             font.pixelSize: 14
                             font.bold: true
+                        }
+
+                        Item {
+                            visible: root.panelIndicator === "right"
+                            implicitWidth: 3
+                            implicitHeight: amountLabel.implicitHeight
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 1.5
+                                color: root.colText
+                                opacity: 0.25
+                            }
+
+                            Rectangle {
+                                visible: modelData.frac >= 0
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: parent.height * Math.max(0, Math.min(1, modelData.frac || 0))
+                                radius: 1.5
+                                color: root.accentFor(modelData.frac)
+                            }
+                        }
+
+                        Rectangle {
+                            visible: root.panelIndicator === "under"
+                            x: amountLabel.x
+                            anchors.top: amountLabel.bottom
+                            anchors.topMargin: 2
+                            width: amountLabel.implicitWidth
+                            height: 3
+                            radius: 1.5
+                            color: root.colText
+                            opacity: 0.25
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: parent.width * (modelData.frac >= 0 ? Math.max(0, Math.min(1, modelData.frac)) : 0)
+                                radius: 1.5
+                                color: root.accentFor(modelData.frac)
+                            }
                         }
 
                         MouseArea {
@@ -1293,6 +1390,33 @@ Item {
                                 active: root.panelUnit() === "%"
                                 ok: !root.loading
                                 onClicked: root.runAction(["--set-panel-unit", "%"], "config")
+                            }
+                        }
+
+                        Text {
+                            text: "Panel indicator"
+                            color: root.colText
+                            font.bold: true
+                        }
+
+                        RowLayout {
+                            spacing: 6
+
+                            Repeater {
+                                model: [
+                                    { "value": "none", "label": "None" },
+                                    { "value": "circle", "label": "Circle" },
+                                    { "value": "left", "label": "Left" },
+                                    { "value": "right", "label": "Right" },
+                                    { "value": "under", "label": "Under" }
+                                ]
+
+                                Btn {
+                                    label: modelData.label
+                                    active: root.panelIndicator === modelData.value
+                                    ok: !root.loading
+                                    onClicked: root.runAction(["--set-panel-indicator", modelData.value], "config")
+                                }
                             }
                         }
                     }

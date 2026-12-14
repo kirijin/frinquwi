@@ -74,6 +74,14 @@ PlasmoidItem {
         return s.slice(-3) === ".00" ? s.slice(0, -3) : s;
     }
 
+    function fracOf(rec) {
+        if (!rec || rec.ok === false) return -1;
+        var rem = Number(rec.primary_remaining);
+        var lim = Number(rec.primary_limit);
+        if (!isFinite(rem) || !isFinite(lim) || lim <= 0 || rem < 0) return -1;
+        return Math.min(1, Math.max(0, rem / lim));
+    }
+
     function amountText(rec) {
         if (!rec || rec.ok === false) return "$--";
         if (panelUnit() === "%") {
@@ -85,6 +93,10 @@ PlasmoidItem {
         if (rec.unit === "requests") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
                 ? compactNum(rec.primary_remaining) + " req" : "$--";
+        }
+        if (rec.unit === "points") {
+            return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
+                ? compactNum(rec.primary_remaining) + " pts" : "$--";
         }
         if (rec.unit === "tokens") {
             return isFinite(Number(rec.primary_remaining)) && Number(rec.primary_remaining) >= 0
@@ -103,6 +115,10 @@ PlasmoidItem {
         if (rec.unit === "requests") {
             var wr = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
             return wr > 0 ? compactNum(wr) + " req" : "$--";
+        }
+        if (rec.unit === "points") {
+            var wp = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
+            return wp > 0 ? compactNum(wp) + " pts" : "$--";
         }
         if (rec.unit === "tokens") {
             var wt = Math.max(Number(rec.primary_limit) || 0, Number(rec.primary_remaining) || 0);
@@ -126,6 +142,7 @@ PlasmoidItem {
                 "slugText": showSlug ? (registrySlugs[id] || id) + " " : "",
                 "amountText": amountText(rec),
                 "widestText": widestText(rec),
+                "frac": fracOf(rec),
                 "dim": !(rec && rec.ok !== false)
             };
         });
@@ -151,6 +168,7 @@ PlasmoidItem {
     compactRepresentation: CompactRepresentation {
         tokens: root.panelTokens
         alarm: root.alarm
+        panelIndicator: (config.display && config.display.panelIndicator) || "none"
         numericFont: root.numericFont
         onProviderClicked: function (pid) {
             root.pendingProvider = pid;
@@ -177,6 +195,7 @@ PlasmoidItem {
         onDisplayModeChanged: function (m) { root.startHelper(root.helperCommand("--set-display-mode " + m)); }
         onDisplayTotalChanged: function (on) { root.startHelper(root.helperCommand("--set-show-total " + (on ? "1" : "0"))); }
         onPanelUnitChanged: function (u) { root.startHelper(root.helperCommand("--set-panel-unit " + u)); }
+        onPanelIndicatorChanged: function (s) { root.startHelper(root.helperCommand("--set-panel-indicator " + s)); }
         // Active tab is local UI state only; switching tabs never calls the helper.
     }
 

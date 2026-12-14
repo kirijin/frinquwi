@@ -13,6 +13,7 @@ BarWidget {
 
   readonly property var panelTokens: panelItem ? panelItem.panelTokens : []
   readonly property var alarm: panelItem ? panelItem.alarm : []
+  readonly property string panelIndicator: (root.panelItem && root.panelItem.config && root.panelItem.config.display && root.panelItem.config.display.panelIndicator) || "none"
   readonly property string barText: panelTokens.map(function (t) {
     return ((t.slugText || "") !== "" ? t.slugText + " " : "") + (t.amountText || "");
   }).join(" · ")
@@ -136,7 +137,41 @@ BarWidget {
             anchors.verticalCenter: parent.verticalCenter
           }
 
+          Item {
+            visible: root.panelIndicator === "circle" || root.panelIndicator === "left"
+            implicitWidth: root.panelIndicator === "circle" ? 7 : 3
+            implicitHeight: amountLabel.implicitHeight
+
+            Rectangle {
+              visible: root.panelIndicator === "circle"
+              anchors.centerIn: parent
+              width: 7
+              height: 7
+              radius: 3.5
+              color: root.panelItem ? root.panelItem.accentFor(modelData.frac === undefined ? -1 : modelData.frac) : button.foreground
+            }
+
+            Rectangle {
+              visible: root.panelIndicator === "left"
+              anchors.fill: parent
+              radius: 1.5
+              color: button.foreground
+              opacity: 0.25
+            }
+
+            Rectangle {
+              visible: root.panelIndicator === "left" && modelData.frac >= 0
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.bottom: parent.bottom
+              height: parent.height * Math.max(0, Math.min(1, modelData.frac || 0))
+              radius: 1.5
+              color: root.panelItem ? root.panelItem.accentFor(modelData.frac) : button.foreground
+            }
+          }
+
           Text {
+            id: amountLabel
             text: modelData.amountText || "$--"
             textFormat: Text.PlainText
             color: button.foreground
@@ -145,6 +180,50 @@ BarWidget {
             font.pixelSize: button.fontSize
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
+          }
+
+          Item {
+            visible: root.panelIndicator === "right"
+            implicitWidth: 3
+            implicitHeight: amountLabel.implicitHeight
+
+            Rectangle {
+              anchors.fill: parent
+              radius: 1.5
+              color: button.foreground
+              opacity: 0.25
+            }
+
+            Rectangle {
+              visible: modelData.frac >= 0
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.bottom: parent.bottom
+              height: parent.height * Math.max(0, Math.min(1, modelData.frac || 0))
+              radius: 1.5
+              color: root.panelItem ? root.panelItem.accentFor(modelData.frac) : button.foreground
+            }
+          }
+
+          Rectangle {
+            visible: root.panelIndicator === "under"
+            x: amountLabel.x
+            anchors.top: amountLabel.bottom
+            anchors.topMargin: 2
+            width: amountLabel.implicitWidth
+            height: 3
+            radius: 1.5
+            color: button.foreground
+            opacity: 0.25
+
+            Rectangle {
+              anchors.left: parent.left
+              anchors.top: parent.top
+              anchors.bottom: parent.bottom
+              width: parent.width * (modelData.frac >= 0 ? Math.max(0, Math.min(1, modelData.frac)) : 0)
+              radius: 1.5
+              color: root.panelItem ? root.panelItem.accentFor(modelData.frac) : button.foreground
+            }
           }
 
           MouseArea {

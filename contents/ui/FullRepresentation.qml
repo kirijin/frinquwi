@@ -29,6 +29,7 @@ Item {
     signal displayModeChanged(string mode)
     signal displayTotalChanged(bool on)
     signal panelUnitChanged(string unit)
+    signal panelIndicatorChanged(string style)
 
     implicitWidth: Kirigami.Units.gridUnit * 28
     implicitHeight: Kirigami.Units.gridUnit * 24
@@ -160,6 +161,7 @@ Item {
 
     function spentText(rec) {
         if (!rec || rec.ok === false) return "$--";
+        if (rec.unit === "points") return "--";
         if (rec.unit === "requests" || rec.unit === "tokens") {
             var used = (Number(rec.primary_limit) >= 0 && Number(rec.primary_remaining) >= 0)
                 ? Number(rec.primary_limit) - Number(rec.primary_remaining) : -1;
@@ -185,6 +187,8 @@ Item {
             base = compactNum(rec.primary_remaining) + " req";
         } else if (rec.unit === "tokens") {
             base = "Ŧ" + compactNum(rec.primary_remaining);
+        } else if (rec.unit === "points") {
+            base = compactNum(rec.primary_remaining) + " pts";
         } else {
             base = fmtMoney(rec.remaining_usd, 4);
         }
@@ -207,8 +211,13 @@ Item {
         var rec = providers[id] || null;
         if (!rec) return "$--";
         if (rec.ok === false) return "unavailable";
-        if (rec.unit === "tokens") return "Ŧ" + compactNum(rec.primary_remaining);
-        if (rec.unit === "requests") return compactNum(rec.primary_remaining);
+        if (rec.unit === "tokens" || rec.unit === "points" || rec.unit === "requests") {
+            var base = rec.unit === "tokens" ? "Ŧ" + compactNum(rec.primary_remaining)
+                : rec.unit === "points" ? compactNum(rec.primary_remaining) + " pts"
+                : compactNum(rec.primary_remaining);
+            var pf = fracOf(rec);
+            return pf >= 0 ? base + " · " + Math.floor(pf * 100) + "%" : base;
+        }
         var amt = Number(rec.remaining_usd);
         if (!isFinite(amt) || amt < 0) return "$--";
         var base = "$" + Math.floor(amt);
@@ -233,6 +242,7 @@ Item {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
         if (rec.unit === "tokens") return "Ŧ" + compactNum(v);
+        if (rec.unit === "points") return compactNum(v) + " pts";
         return fmtMoney(v, 2);
     }
 
@@ -277,6 +287,9 @@ Item {
         } else if (unit === "tokens") {
             rows.push([i18n("Remaining Ŧ"), "Ŧ" + countFmt(rec.primary_remaining)]);
             if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit Ŧ"), "Ŧ" + countFmt(rec.primary_limit)]);
+        } else if (unit === "points") {
+            rows.push([i18n("Remaining"), countFmt(rec.primary_remaining) + " pts"]);
+            if (Number(rec.primary_limit) >= 0) rows.push([i18n("Limit"), countFmt(rec.primary_limit) + " pts"]);
         }
         if (rec.scope || rec.window) {
             rows.push([i18n("Scope / window"), (rec.scope || "?") + " / " + (rec.window || "?")]);
@@ -858,6 +871,33 @@ Item {
                     text: i18n("Show total next to amount")
                     checked: full.showTotal()
                     onToggled: full.displayTotalChanged(checked)
+                }
+
+                Text {
+                    text: i18n("Panel indicator")
+                    color: Kirigami.Theme.textColor
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: [
+                            { "value": "none", "label": i18n("None") },
+                            { "value": "circle", "label": i18n("Circle") },
+                            { "value": "left", "label": i18n("Left") },
+                            { "value": "right", "label": i18n("Right") },
+                            { "value": "under", "label": i18n("Under") }
+                        ]
+
+                        PlasmaComponents.Button {
+                            text: modelData.label
+                            checkable: true
+                            checked: (((full.config.display && full.config.display.panelIndicator) || "none")) === modelData.value
+                            onClicked: full.panelIndicatorChanged(modelData.value)
+                        }
+                    }
                 }
 
                 Text {
