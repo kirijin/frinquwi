@@ -139,16 +139,33 @@ BarWidget {
 
           Item {
             visible: root.panelIndicator === "circle" || root.panelIndicator === "left"
-            implicitWidth: root.panelIndicator === "circle" ? 7 : 3
+            implicitWidth: root.panelIndicator === "circle" ? 14 : 3
             implicitHeight: amountLabel.implicitHeight
 
-            Rectangle {
+            Canvas {
               visible: root.panelIndicator === "circle"
               anchors.centerIn: parent
-              width: 7
-              height: 7
-              radius: 3.5
-              color: root.panelItem ? root.panelItem.accentFor(modelData.frac === undefined ? -1 : modelData.frac) : button.foreground
+              width: 14
+              height: 14
+              property real fracVal: modelData.frac === undefined ? -1 : modelData.frac
+              onFracValChanged: requestPaint()
+              onPaint: {
+                var ctx = getContext("2d");
+                ctx.reset();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = Qt.rgba(button.foreground.r, button.foreground.g, button.foreground.b, 0.25);
+                ctx.beginPath();
+                ctx.arc(7, 7, 5.5, 0, Math.PI * 2);
+                ctx.stroke();
+                if (fracVal >= 0 && root.panelItem && root.panelItem.accentFor) {
+                  ctx.strokeStyle = root.panelItem.accentFor(fracVal);
+                  ctx.lineCap = "round";
+                  ctx.beginPath();
+                  ctx.arc(7, 7, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fracVal));
+                  ctx.stroke();
+                }
+              }
+              Component.onCompleted: requestPaint()
             }
 
             Rectangle {
@@ -210,6 +227,27 @@ BarWidget {
             x: amountLabel.x
             anchors.top: amountLabel.bottom
             anchors.topMargin: 2
+            width: amountLabel.implicitWidth
+            height: 3
+            radius: 1.5
+            color: button.foreground
+            opacity: 0.25
+
+            Rectangle {
+              anchors.left: parent.left
+              anchors.top: parent.top
+              anchors.bottom: parent.bottom
+              width: parent.width * (modelData.frac >= 0 ? Math.max(0, Math.min(1, modelData.frac)) : 0)
+              radius: 1.5
+              color: root.panelItem ? root.panelItem.accentFor(modelData.frac) : button.foreground
+            }
+          }
+
+          Rectangle {
+            visible: root.panelIndicator === "above"
+            x: amountLabel.x
+            anchors.bottom: amountLabel.top
+            anchors.bottomMargin: 2
             width: amountLabel.implicitWidth
             height: 3
             radius: 1.5

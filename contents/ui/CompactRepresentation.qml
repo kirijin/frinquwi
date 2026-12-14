@@ -19,9 +19,10 @@ Item {
         return f < 0 ? "#808080" : (f < 0.20 ? "#d64541" : (f < 0.50 ? "#d99a26" : "#3da35d"));
     }
 
-    readonly property real indBarW: panelIndicator === "circle" ? 6 : 3
+    readonly property real indBarW: panelIndicator === "circle" ? 14 : 3
     readonly property bool indSide: panelIndicator === "circle" || panelIndicator === "left" || panelIndicator === "right"
     readonly property bool indUnder: panelIndicator === "under"
+    readonly property bool indAbove: panelIndicator === "above"
 
     // Panel containment sizes applets from Layout.* of the representation
     // (develop.kde.org widget setup/examples), not implicitWidth alone.
@@ -53,7 +54,7 @@ Item {
                 implicitWidth: amountMetrics.width
                     + (token.slugText ? slugMetrics.width + tokenRowInner.spacing : 0)
                     + (compact.indSide ? compact.indBarW + tokenRowInner.spacing : 0)
-                implicitHeight: amountLabel.implicitHeight + (compact.indUnder ? 5 : 0)
+                implicitHeight: amountLabel.implicitHeight + ((compact.indUnder || compact.indAbove) ? 5 : 0)
 
                 TextMetrics {
                     id: amountMetrics
@@ -88,13 +89,30 @@ Item {
                         implicitWidth: compact.indBarW
                         implicitHeight: amountLabel.implicitHeight
 
-                        Rectangle {
+                        Canvas {
                             visible: compact.panelIndicator === "circle"
                             anchors.centerIn: parent
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: tokenRow.accentColor
+                            width: 14
+                            height: 14
+                            property real fracVal: tokenRow.token.frac === undefined ? -1 : tokenRow.token.frac
+                            onFracValChanged: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.reset();
+                                ctx.lineWidth = 2.5;
+                                ctx.strokeStyle = Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.25);
+                                ctx.beginPath();
+                                ctx.arc(7, 7, 5.5, 0, Math.PI * 2);
+                                ctx.stroke();
+                                if (fracVal >= 0) {
+                                    ctx.strokeStyle = tokenRow.accentColor;
+                                    ctx.lineCap = "round";
+                                    ctx.beginPath();
+                                    ctx.arc(7, 7, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fracVal));
+                                    ctx.stroke();
+                                }
+                            }
+                            Component.onCompleted: requestPaint()
                         }
 
                         Rectangle {
@@ -156,6 +174,27 @@ Item {
                     x: tokenRowInner.x + amountLabel.x
                     anchors.top: tokenRowInner.bottom
                     anchors.topMargin: 2
+                    width: amountMetrics.width
+                    height: 3
+                    radius: 1.5
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.25
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width * (tokenRow.token.frac >= 0 ? Math.max(0, Math.min(1, tokenRow.token.frac)) : 0)
+                        radius: 1.5
+                        color: tokenRow.accentColor
+                    }
+                }
+
+                Rectangle {
+                    visible: compact.indAbove
+                    x: tokenRowInner.x + amountLabel.x
+                    anchors.bottom: tokenRowInner.top
+                    anchors.bottomMargin: 2
                     width: amountMetrics.width
                     height: 3
                     radius: 1.5

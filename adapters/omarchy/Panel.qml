@@ -121,8 +121,14 @@ Panel {
           "hint": "Groq Console → API Keys → create a key.",
           "url": "https://console.groq.com/keys" },
         { "id": "kilocode", "label": "Kilo Code", "slug": "KC",
-          "hint": "Kilo dashboard → API Keys → create a Gateway key. Kilo shows per-request cost only.",
-          "url": "https://kilo.ai/docs/getting-started/setup-authentication" }
+          "hint": "Kilo dashboard -> API Keys -> create a Gateway key. Kilo shows per-request cost only.",
+          "url": "https://kilo.ai/docs/getting-started/setup-authentication" },
+        { "id": "poe", "label": "Poe", "slug": "PO",
+          "hint": "poe.com/api/keys -> create an API key.",
+          "url": "https://poe.com/api/keys" },
+        { "id": "cohere", "label": "Cohere", "slug": "CO",
+          "hint": "Cohere dashboard -> API Keys -> create a key.",
+          "url": "https://dashboard.cohere.com/api-keys" }
     ]
 
     function meta(id) {
@@ -1199,7 +1205,8 @@ Panel {
                             { "value": "circle", "label": "Circle" },
                             { "value": "left", "label": "Left" },
                             { "value": "right", "label": "Right" },
-                            { "value": "under", "label": "Under" }
+                            { "value": "under", "label": "Under" },
+                            { "value": "above", "label": "Above" }
                         ]
 
                         Btn {

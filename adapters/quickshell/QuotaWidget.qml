@@ -159,8 +159,14 @@ Item {
           "hint": "Groq Console → API Keys → create a key.",
           "url": "https://console.groq.com/keys" },
         { "id": "kilocode", "label": "Kilo Code", "slug": "KC",
-          "hint": "Kilo dashboard → API Keys → create a Gateway key. Kilo shows per-request cost only.",
-          "url": "https://kilo.ai/docs/getting-started/setup-authentication" }
+          "hint": "Kilo dashboard -> API Keys -> create a Gateway key. Kilo shows per-request cost only.",
+          "url": "https://kilo.ai/docs/getting-started/setup-authentication" },
+        { "id": "poe", "label": "Poe", "slug": "PO",
+          "hint": "poe.com/api/keys -> create an API key.",
+          "url": "https://poe.com/api/keys" },
+        { "id": "cohere", "label": "Cohere", "slug": "CO",
+          "hint": "Cohere dashboard -> API Keys -> create a key.",
+          "url": "https://dashboard.cohere.com/api-keys" }
     ]
 
     function meta(id) {
@@ -721,16 +727,33 @@ Item {
 
                         Item {
                             visible: root.panelIndicator === "circle" || root.panelIndicator === "left"
-                            implicitWidth: root.panelIndicator === "circle" ? 7 : 3
+                            implicitWidth: root.panelIndicator === "circle" ? 14 : 3
                             implicitHeight: amountLabel.implicitHeight
 
-                            Rectangle {
+                            Canvas {
                                 visible: root.panelIndicator === "circle"
                                 anchors.centerIn: parent
-                                width: 7
-                                height: 7
-                                radius: 3.5
-                                color: root.accentFor(modelData.frac === undefined ? -1 : modelData.frac)
+                                width: 14
+                                height: 14
+                                property real fracVal: modelData.frac === undefined ? -1 : modelData.frac
+                                onFracValChanged: requestPaint()
+                                onPaint: {
+                                    var ctx = getContext("2d");
+                                    ctx.reset();
+                                    ctx.lineWidth = 2.5;
+                                    ctx.strokeStyle = Qt.rgba(root.colText.r, root.colText.g, root.colText.b, 0.25);
+                                    ctx.beginPath();
+                                    ctx.arc(7, 7, 5.5, 0, Math.PI * 2);
+                                    ctx.stroke();
+                                    if (fracVal >= 0) {
+                                        ctx.strokeStyle = root.accentFor(fracVal);
+                                        ctx.lineCap = "round";
+                                        ctx.beginPath();
+                                        ctx.arc(7, 7, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fracVal));
+                                        ctx.stroke();
+                                    }
+                                }
+                                Component.onCompleted: requestPaint()
                             }
 
                             Rectangle {
@@ -790,6 +813,27 @@ Item {
                             x: amountLabel.x
                             anchors.top: amountLabel.bottom
                             anchors.topMargin: 2
+                            width: amountLabel.implicitWidth
+                            height: 3
+                            radius: 1.5
+                            color: root.colText
+                            opacity: 0.25
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: parent.width * (modelData.frac >= 0 ? Math.max(0, Math.min(1, modelData.frac)) : 0)
+                                radius: 1.5
+                                color: root.accentFor(modelData.frac)
+                            }
+                        }
+
+                        Rectangle {
+                            visible: root.panelIndicator === "above"
+                            x: amountLabel.x
+                            anchors.bottom: amountLabel.top
+                            anchors.bottomMargin: 2
                             width: amountLabel.implicitWidth
                             height: 3
                             radius: 1.5
@@ -1408,7 +1452,8 @@ Item {
                                     { "value": "circle", "label": "Circle" },
                                     { "value": "left", "label": "Left" },
                                     { "value": "right", "label": "Right" },
-                                    { "value": "under", "label": "Under" }
+                                    { "value": "under", "label": "Under" },
+                                    { "value": "above", "label": "Above" }
                                 ]
 
                                 Btn {

@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.21"
+QUWI_VERSION = "0.2.22"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -912,7 +912,7 @@ def fetch_cohere(token: str) -> dict:
     _status, headers, _text = http("GET", "https://api.cohere.com/v2/models", token)
     rem = _float_or_none(headers.get("x-trial-endpoint-call-remaining"))
     lim = _float_or_none(headers.get("x-trial-endpoint-call-limit"))
-    window = "trial calls"
+    window = "trial calls/month"
     if rem is None:
         rem = _float_or_none(headers.get("x-endpoint-monthly-call-remaining"))
         lim = _float_or_none(headers.get("x-endpoint-monthly-call-limit"))
@@ -1177,7 +1177,7 @@ def main() -> int:
         "--set-display-mode": ("display", "mode", lambda v: v if v in ("remaining", "used") else None),
         "--set-show-total": ("display", "showTotal", lambda v: v == "1"),
         "--set-panel-unit": ("display", "panelUnit", lambda v: v if v in ("$", "Ŧ", "%") else None),
-        "--set-panel-indicator": ("display", "panelIndicator", lambda v: v if v in ("none", "circle", "left", "right", "under") else None),
+        "--set-panel-indicator": ("display", "panelIndicator", lambda v: v if v in ("none", "circle", "left", "right", "under", "above") else None),
     }
     for flag, (section, key, conv) in set_flags.items():
         if flag in args or any(a.startswith(flag + "=") for a in args):

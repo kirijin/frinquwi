@@ -61,7 +61,13 @@ Item {
           "url": "https://console.groq.com/keys" },
         { "id": "kilocode", "label": "Kilo Code", "slug": "KC",
           "hint": "Kilo dashboard → API Keys → create a Gateway key. Kilo shows per-request cost only.",
-          "url": "https://kilo.ai/docs/getting-started/setup-authentication" }
+          "url": "https://kilo.ai/docs/getting-started/setup-authentication" },
+        { "id": "poe", "label": "Poe", "slug": "PO",
+          "hint": "poe.com/api/keys → create an API key.",
+          "url": "https://poe.com/api/keys" },
+        { "id": "cohere", "label": "Cohere", "slug": "CO",
+          "hint": "Cohere dashboard → API Keys → create a key.",
+          "url": "https://dashboard.cohere.com/api-keys" }
     ]
 
     function meta(id) {
@@ -888,7 +894,8 @@ Item {
                             { "value": "circle", "label": i18n("Circle") },
                             { "value": "left", "label": i18n("Left") },
                             { "value": "right", "label": i18n("Right") },
-                            { "value": "under", "label": i18n("Under") }
+                            { "value": "under", "label": i18n("Under") },
+                            { "value": "above", "label": i18n("Above") }
                         ]
 
                         PlasmaComponents.Button {
