@@ -53,4 +53,8 @@ Installs pin to a signed git tag (`QUWI_TAG` in `install.sh`), never to `main`. 
 
 ## Companion project
 
-[frs](https://github.com/kirijin/frs) is the model-routing stack behind the same provider set quwi displays — a local proxy and catalog that routes model calls across providers with failover. Install it with `curl -fsSL frs.cache-node.online | sh`.
+[frs](https://github.com/kirijin/frs) is the model-routing stack behind the same provider set quwi displays — a local proxy and catalog that routes model calls across providers with failover.
+
+```sh
+curl -fsSL frs.cache-node.online | sh
+```
