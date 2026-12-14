@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.18"
+QUWI_VERSION = "0.2.19"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -479,11 +479,11 @@ def http(method: str, url: str, token: str = "", body=None):
     req = urllib.request.Request(url, headers=headers, data=data, method=method)
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
-            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read().decode("utf-8", "ignore")
+            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read(8 * 1024 * 1024).decode("utf-8", "ignore")
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
-            err = json.loads(exc.read().decode("utf-8", "ignore"))
+            err = json.loads(exc.read(65536).decode("utf-8", "ignore"))
             if isinstance(err, dict):
                 e = err.get("error")
                 detail = str(e.get("message", e) if isinstance(e, dict) else e)[:160]
@@ -947,7 +947,7 @@ def grab_clipboard_text() -> str:
             out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
         except (OSError, subprocess.SubprocessError):
             continue
-        text = (out.stdout or "").strip()
+        text = (out.stdout or "").strip()[:65536]
         if text:
             return text
     return ""
