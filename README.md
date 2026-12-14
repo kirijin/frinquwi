@@ -14,6 +14,10 @@ curl -fsSL https://quwi.cache-node.online | sh
 
 The installer probes your running shell first, then installs the matching adapter. A dry run (`| sh -s -- --dry-run`) shows the plan without writing anything. From a cloned repo root you can also run `./install.sh` yourself, or just the KDE piece with `kpackagetool6 -t Plasma/Applet -i .` and update later with `-u .`.
 
+## Dependencies
+
+Python 3 (standard library only) for the shared core, plus the shell you run: KDE Plasma 6, Quickshell, GNOME Shell 45+, Waybar, Noctalia or Omarchy. Clipboard import uses `wl-paste` (Wayland) or `xclip` (X11) when present, and font detection uses `fontconfig` (`fc-list`) when present.
+
 ## Keys
 
 No key ships with this repo. Copy a key, open the popup, press the gear button and use the Import button on that provider's row in Settings. Nothing is read until you press it. The helper probes the copied token against that provider with a read-only request and stores it only if the probe succeeds. Each row also has a `!` button that opens the exact page where you get that key.
@@ -42,6 +46,10 @@ One shared core (`contents/code/fetch_quota.py`) drives every port, and adapters
 - GNOME Shell has a GJS extension in `adapters/gnome/`. Install it via `./install.sh --only gnome`, restart GNOME Shell, then run `gnome-extensions enable quwi@kirijin`.
 - Noctalia gets a Luau plugin in `adapters/noctalia/` with bar text and a details tooltip. Install it with `./install.sh --only noctalia`, enable it via `noctalia msg plugins enable kirijin/quwi`, and add the `kirijin/quwi:quota` widget to a bar.
 - Omarchy (Quattro shell) installs as a shell plugin. Install the shared core with `./install.sh --only omarchy` (it validates the manifest, then runs `omarchy plugin add https://github.com/kirijin/quwi.git --enable`), then add Quwi Quota to a bar section. The plugin can also run from its own clone without the installed core.
+
+## Removal
+
+KDE: `kpackagetool6 -t Plasma/Applet -r quwi`. Everywhere: delete `~/.config/quwi`, `~/.local/state/quwi` and `~/.local/share/quwi` to drop keys, settings and cache, then remove the adapter you installed (the Quickshell profile dir, the GNOME extension, the Noctalia or Omarchy plugin entry, or the Waybar snippet).
 
 ## License
 
