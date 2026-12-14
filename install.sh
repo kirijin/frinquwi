@@ -124,7 +124,10 @@ if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
     curl -fsSL "$FQ_TARBALL" -o "$BOOTSTRAP_TMP/repo.tar.gz"
     tar -xzf "$BOOTSTRAP_TMP/repo.tar.gz" -C "$BOOTSTRAP_TMP"
     SCRIPT_DIR=$(find "$BOOTSTRAP_TMP" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-    [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ] || { echo "error: extracted tarball has no quwi tree" >&2; exit 1; }
+    if [ -z "$SCRIPT_DIR" ] || [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
+        echo "error: extracted tarball has no quwi tree" >&2
+        exit 1
+    fi
 fi
 
 # --- probe -------------------------------------------------------------
