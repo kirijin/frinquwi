@@ -49,4 +49,4 @@ AGPL-3.0-or-later, with the full text in `LICENSE`. For the GitHub share card, u
 
 ## Releases
 
-Installs pin to a signed git tag (`QUWI_TAG` in `install.sh`), never to `main`. A release cuts a signed tag (`git tag -s vX.Y.Z`), bumps `QUWI_TAG`, and repoints the `quwi.cache-node.online` redirect at the tag. The bootstrap checks the tag signature through the GitHub API and refuses unverified tags. `QUWI_REF=main` tracks development instead.
+Installs pin to a signed git tag (`QUWI_TAG` in `install.sh`), never to `main`. A release cuts a signed tag (`git tag -s vX.Y.Z`), bumps `QUWI_TAG`, and repoints the `quwi.cache-node.online` redirect at the tag. The bootstrap checks the tag signature through the GitHub API and refuses unverified tags. `QUWI_TARBALL` overrides the download URL for local development tarballs.

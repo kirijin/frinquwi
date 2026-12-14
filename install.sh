@@ -81,9 +81,9 @@ want() {
 # --- bootstrap (curl | sh) ---------------------------------------------
 # When piped from https://quwi.cache-node.online the script has no
 # repo around it. Fetch the pinned signed release tarball (never
-# main) and point SCRIPT_DIR at the extraction. QUWI_REF=main and
-# QUWI_TARBALL are the dev escape hatches.
-QUWI_TAG="v0.2.22"
+# main) and point SCRIPT_DIR at the extraction. QUWI_TARBALL is
+# the dev escape hatch (a locally built tarball).
+QUWI_TAG="v0.2.23"
 
 verify_tag_signature() {
     _tag="$1"
@@ -112,14 +112,10 @@ if [ ! -f "$SCRIPT_DIR/contents/code/fetch_quota.py" ]; then
     BOOTSTRAP_TMP=$(mktemp -d)
     trap 'rm -rf "$BOOTSTRAP_TMP"' 0 INT TERM
     QUWI_REF="${QUWI_REF:-$QUWI_TAG}"
-    if [ "$QUWI_REF" != "main" ] && [ -z "${QUWI_TARBALL:-}" ]; then
+    if [ -z "${QUWI_TARBALL:-}" ]; then
         verify_tag_signature "$QUWI_REF" || exit 1
     fi
-    if [ "$QUWI_REF" = "main" ]; then
-        FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/heads/main.tar.gz}"
-    else
-        FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/tags/${QUWI_REF}.tar.gz}"
-    fi
+    FQ_TARBALL="${QUWI_TARBALL:-https://github.com/kirijin/quwi/archive/refs/tags/${QUWI_REF}.tar.gz}"
     say "downloading quwi from $FQ_TARBALL"
     curl -fsSL "$FQ_TARBALL" -o "$BOOTSTRAP_TMP/repo.tar.gz"
     tar -xzf "$BOOTSTRAP_TMP/repo.tar.gz" -C "$BOOTSTRAP_TMP"
