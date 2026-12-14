@@ -244,6 +244,14 @@ Item {
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
     }
 
+    function notesFor(rec) {
+        if (!rec) return [];
+        var ex = rec.extras || {};
+        var out = [];
+        if (ex.note) out.push(String(ex.note));
+        return out;
+    }
+
     function fmtAmount(rec, v) {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
@@ -311,7 +319,6 @@ Item {
         if (ex.currency) rows.push([i18n("Currency"), String(ex.currency)]);
         if (ex.plan) rows.push([i18n("Plan"), String(ex.plan)]);
         if (ex.exceeded === true) rows.push([i18n("Budget exceeded"), i18n("yes")]);
-        if (ex.note) rows.push([i18n("Note"), String(ex.note)]);
         return rows;
     }
 
@@ -578,6 +585,31 @@ Item {
                             color: Kirigami.Theme.textColor
                             font.family: full.numericFont
                             font.bold: true
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing / 2
+                    visible: full.notesFor(full.currentRecord).length > 0
+
+                    Text {
+                        text: i18n("Notes")
+                        color: Kirigami.Theme.textColor
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        model: full.notesFor(full.currentRecord)
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: Kirigami.Theme.textColor
+                            opacity: 0.85
+                            font.pixelSize: (Kirigami.Units.fontSize - 1) | 0
+                            wrapMode: Text.Wrap
                         }
                     }
                 }

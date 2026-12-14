@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.23"
+QUWI_VERSION = "0.2.24"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -1025,16 +1025,30 @@ def grab_clipboard_text() -> str:
 
 def extract_candidates(text: str) -> list:
     seen = []
-    for tok in re.findall(r"[A-Za-z0-9_\-\.]{8,}", text or ""):
+
+    def add(tok: str) -> None:
         tok = tok.strip(".")
         if tok and tok not in seen:
             seen.append(tok)
+
+    for tok in re.findall(r"[A-Za-z0-9_\-\./+=]{8,}", text or ""):
+        add(tok)
+        if "=" in tok.rstrip("="):
+            add(tok.split("=", 1)[1])
     alias_words = set()
     for info in PROVIDERS.values():
         alias_words.update(info.get("aliases", []))
         alias_words.update(w.lower() for w in re.findall(r"[A-Za-z]+", info["label"]))
     filtered = [t for t in seen if t.lower() not in alias_words]
-    return (filtered or seen)[:5]
+    return (filtered or seen)[:8]
+
+
+def _token_plausible(pid: str, token: str) -> bool:
+    if not token or len(token) < 8:
+        return False
+    if pid == "freeinference" and not (token.startswith("hyi-") and len(token) > 10):
+        return False
+    return True
 
 
 def store_token(pid: str, token: str) -> bool:
@@ -1049,21 +1063,24 @@ def store_token(pid: str, token: str) -> bool:
 def store_forced(pid: str, text: str) -> dict:
     if pid not in PROVIDERS:
         return {"ok": False, "error": f"unknown provider {pid}", "probes": []}
-    candidates = extract_candidates(text)
-    token = candidates[0] if candidates else ""
-    if not token:
+    candidates = [t for t in extract_candidates(text) if _token_plausible(pid, t)]
+    if not candidates:
         return {"ok": False, "error": "no key-like token found in clipboard", "probes": []}
-    try:
-        rec = fetch_record(pid, token)
-    except Exception as exc:
-        return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token: {exc}"[:220],
-                "probes": [pid]}
-    if store_token(pid, token):
-        state = load_state()
-        absorb_record(state, pid, rec)
-        save_state(state)
-        return {"ok": True, "provider": pid, "detected": False, "probes": [pid], "state": state}
-    return {"ok": False, "error": "failed to store key", "probes": [pid]}
+    last_exc = None
+    for token in candidates:
+        try:
+            rec = fetch_record(pid, token)
+        except Exception as exc:
+            last_exc = exc
+            continue
+        if store_token(pid, token):
+            state = load_state()
+            absorb_record(state, pid, rec)
+            save_state(state)
+            return {"ok": True, "provider": pid, "detected": False, "probes": [pid], "state": state}
+        last_exc = ProviderError("failed to store key")
+    return {"ok": False, "error": f"{PROVIDERS[pid]['label']} rejected the clipboard token: {last_exc}"[:220],
+            "probes": [pid]}
 
 
 def emit(obj: dict) -> None:

@@ -336,6 +336,14 @@ Item {
         return h + "h " + m + "m " + (s < 10 ? "0" : "") + s + "s";
     }
 
+    function notesFor(rec) {
+        if (!rec) return [];
+        var ex = rec.extras || {};
+        var out = [];
+        if (ex.note) out.push(String(ex.note));
+        return out;
+    }
+
     function fmtAmount(rec, v) {
         if (!rec) return "--";
         if (rec.unit === "requests") return compactNum(v) + " req";
@@ -403,7 +411,6 @@ Item {
         if (ex.currency) rows.push(["Currency", String(ex.currency)]);
         if (ex.plan) rows.push(["Plan", String(ex.plan)]);
         if (ex.exceeded === true) rows.push(["Budget exceeded", "yes"]);
-        if (ex.note) rows.push(["Note", String(ex.note)]);
         return rows;
     }
 
@@ -1107,6 +1114,30 @@ Item {
                                 }
                             }
                         }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    visible: root.notesFor(root.currentRecord).length > 0
+
+                                    Text {
+                                        text: "Notes"
+                                        color: root.colText
+                                        font.bold: true
+                                    }
+
+                                    Repeater {
+                                        model: root.notesFor(root.currentRecord)
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData
+                                            color: root.colDim
+                                            font.pixelSize: 12
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                }
 
                         Rectangle {
                             Layout.fillWidth: true
