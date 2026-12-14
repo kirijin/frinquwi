@@ -161,7 +161,7 @@ BarWidget {
                   ctx.strokeStyle = root.panelItem.accentFor(fracVal);
                   ctx.lineCap = "round";
                   ctx.beginPath();
-                  ctx.arc(7, 7, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fracVal));
+                  ctx.arc(7, 7, 5.5, 0, Math.PI * 2 * Math.min(1, fracVal));
                   ctx.stroke();
                 }
               }
@@ -222,16 +222,20 @@ BarWidget {
             }
           }
 
-          Rectangle {
+          Item {
             visible: root.panelIndicator === "under"
             x: amountLabel.x
             anchors.top: amountLabel.bottom
             anchors.topMargin: 2
             width: amountLabel.implicitWidth
             height: 3
-            radius: 1.5
-            color: button.foreground
-            opacity: 0.25
+
+            Rectangle {
+              anchors.fill: parent
+              radius: 1.5
+              color: button.foreground
+              opacity: 0.25
+            }
 
             Rectangle {
               anchors.left: parent.left
@@ -243,16 +247,20 @@ BarWidget {
             }
           }
 
-          Rectangle {
+          Item {
             visible: root.panelIndicator === "above"
             x: amountLabel.x
             anchors.bottom: amountLabel.top
             anchors.bottomMargin: 2
             width: amountLabel.implicitWidth
             height: 3
-            radius: 1.5
-            color: button.foreground
-            opacity: 0.25
+
+            Rectangle {
+              anchors.fill: parent
+              radius: 1.5
+              color: button.foreground
+              opacity: 0.25
+            }
 
             Rectangle {
               anchors.left: parent.left

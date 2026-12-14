@@ -108,7 +108,7 @@ Item {
                                     ctx.strokeStyle = tokenRow.accentColor;
                                     ctx.lineCap = "round";
                                     ctx.beginPath();
-                                    ctx.arc(7, 7, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fracVal));
+                                    ctx.arc(7, 7, 5.5, 0, Math.PI * 2 * Math.min(1, fracVal));
                                     ctx.stroke();
                                 }
                             }
@@ -169,16 +169,20 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Item {
                     visible: compact.indUnder
                     x: tokenRowInner.x + amountLabel.x
                     anchors.top: tokenRowInner.bottom
                     anchors.topMargin: 2
                     width: amountMetrics.width
                     height: 3
-                    radius: 1.5
-                    color: Kirigami.Theme.textColor
-                    opacity: 0.25
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 1.5
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.25
+                    }
 
                     Rectangle {
                         anchors.left: parent.left
@@ -190,16 +194,20 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Item {
                     visible: compact.indAbove
                     x: tokenRowInner.x + amountLabel.x
                     anchors.bottom: tokenRowInner.top
                     anchors.bottomMargin: 2
                     width: amountMetrics.width
                     height: 3
-                    radius: 1.5
-                    color: Kirigami.Theme.textColor
-                    opacity: 0.25
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 1.5
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.25
+                    }
 
                     Rectangle {
                         anchors.left: parent.left
