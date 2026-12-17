@@ -104,7 +104,7 @@ Panel {
           "hint": "Settings → API Keys → create a key. An inference key is enough.",
           "url": "https://openrouter.ai/settings/keys" },
         { "id": "nous", "label": "Nous Portal", "slug": "NP",
-          "hint": "Copy your Hermes agent key or OAuth token. Nous has no plain portal API key for this.",
+          "hint": "Runs from your Hermes login automatically: the helper reads the live token from ~/.hermes/auth.json at fetch time. No import needed if Hermes is logged in.",
           "url": "https://portal.nousresearch.com/billing" },
         { "id": "opencode", "label": "OpenCode", "slug": "OC",
           "hint": "Open the OpenCode Console and create a personal API key (oc_sk_) on an owner or admin account with budgets:read and usage:read enabled. The Zen inference key won't work here.",

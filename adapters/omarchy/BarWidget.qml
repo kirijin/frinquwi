@@ -101,7 +101,7 @@ BarWidget {
     fixedWidth: root.vertical ? -1 : contentRow.implicitWidth + button.scaledHorizontalMargin * 2
     foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
     tooltipText: root.alarm.length
-      ? ("Low: " + root.alarm.map(function (a) { return a.label; }).join(", "))
+      ? ("Error: " + root.alarm.map(function (a) { return a.label; }).join(", "))
       : ""
     Accessible.name: "Quwi quota"
 
@@ -296,7 +296,7 @@ BarWidget {
         anchors.verticalCenter: parent.verticalCenter
       }
 
-      // Alarm dot: a configured provider off the panel is low or errored.
+      // Alarm dot: a configured provider off the panel has errored.
       // The dot gets its own mark (never a recolor of the numbers), and
       // hovering the widget names the offender via tooltipText above.
       Item {

@@ -32,7 +32,7 @@ from pathlib import Path
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.29"
+QUWI_VERSION = "0.2.30"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
@@ -60,7 +60,7 @@ PROVIDERS = {
         "env": ["NOUS_API_KEY", "NOUS_AGENT_KEY", "NOUS_TOKEN"],
         "kind": "get",
         "url": "https://portal.nousresearch.com/api/oauth/account",
-        "key_hint": "Copy your Hermes agent key or OAuth token. Nous has no plain portal API key for this.",
+        "key_hint": "Runs from your Hermes login automatically: the helper reads the live token from ~/.hermes/auth.json at fetch time. No import needed if Hermes is logged in.",
         "key_url": "https://portal.nousresearch.com/billing",
         "aliases": ["nous", "portal"],
     },
@@ -233,6 +233,8 @@ def find_key(pid: str) -> str:
                 return val
         elif val and len(val) >= 8:
             return val
+    if pid == "nous":
+        return nous_live_token()
     return ""
 
 
@@ -458,14 +460,6 @@ def compute_alarm(state: dict, cfg: dict) -> list:
             continue
         if rec.get("ok") is False:
             out.append({"id": pid, "label": PROVIDERS[pid]["label"], "frac": -1, "error": True})
-            continue
-        rem = _float_or_none(rec.get("primary_remaining"))
-        lim = _float_or_none(rec.get("primary_limit"))
-        if rem is not None and lim is not None and lim > 0 and rem >= 0:
-            frac = rem / lim
-            if frac < 0.20:
-                out.append({"id": pid, "label": PROVIDERS[pid]["label"],
-                            "frac": round(frac, 4), "error": False})
     return out
 
 
@@ -651,6 +645,45 @@ def fetch_openrouter(token: str) -> dict:
         raise ProviderError("no quota fields in /key response")
     rec["extras"] = extras
     return rec
+
+
+def nous_live_token() -> str:
+    """Fresh Nous Portal JWT from the Hermes auth store (auto-refreshed),
+    used when no NOUS_* env var is set. The account endpoint rejects
+    static portal keys; only the OAuth JWT works."""
+    cands = []
+    try:
+        for p in (os.path.join(Path.home(), ".hermes", "auth.json"),
+                  os.path.join(os.environ.get("XDG_CONFIG_HOME", ""), "hermes", "auth.json"),
+                  os.path.join(os.path.expanduser("~"), ".config", "hermes", "auth.json")):
+            if p and os.path.exists(p):
+                cands.append(p)
+    except (OSError, TypeError):
+        pass
+    for path in cands:
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()
+            # The store may carry trailing junk after the JSON object;
+            # find the largest parseable prefix (matching Hermes' own
+            # tolerant handling).
+            obj = None
+            for cut in range(len(text), 0, -1):
+                try:
+                    obj = json.loads(text[:cut])
+                    break
+                except ValueError:
+                    continue
+            if not isinstance(obj, dict):
+                continue
+            prov = obj.get("providers") if isinstance(obj.get("providers"), dict) else {}
+            nous = prov.get("nous") if isinstance(prov.get("nous"), dict) else {}
+            tok = nous.get("agent_key") or nous.get("access_token") or ""
+            if tok and len(tok) > 32:
+                return tok
+        except OSError:
+            continue
+    return ""
 
 
 def fetch_nous(token: str) -> dict:

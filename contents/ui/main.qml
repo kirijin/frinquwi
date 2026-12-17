@@ -159,7 +159,7 @@ PlasmoidItem {
         var base = resetAt ? i18n("Daily quota resets ") + Qt.formatDateTime(new Date(resetAt), "ddd HH:mm") : i18n("Open popup for quota details");
         if (alarm.length) {
             var names = alarm.map(function (a) { return a.label; }).join(", ");
-            base += " · " + i18n("Low: %1", names);
+            base += " · " + i18n("Error: %1", names);
         }
         return base;
     }

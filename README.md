@@ -62,7 +62,8 @@ Provider quirks:
 - OpenCode needs a Console key on an owner or admin account with
   `budgets:read` and `usage:read` — not your Zen inference key.
 - Nous needs your Hermes agent key or OAuth token, not a portal API
-  key.
+  key. With Hermes logged in, quwi reads the live token from
+  `~/.hermes/auth.json` automatically — no import needed.
 - Kilo exposes per-request cost only — there is no remaining balance
   to show.
 
