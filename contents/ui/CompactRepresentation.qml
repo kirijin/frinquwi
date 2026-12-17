@@ -71,6 +71,7 @@ Item {
                 Row {
                     id: tokenRowInner
                     anchors.verticalCenter: parent.verticalCenter
+                    anchors.horizontalCenter: parent.horizontalCenter
                     spacing: Kirigami.Units.smallSpacing
 
                     Text {
