@@ -32,7 +32,7 @@ from pathlib import Path
 
 UA = "quwi"
 STATE_VERSION = 2
-QUWI_VERSION = "0.2.30"
+QUWI_VERSION = "0.2.31"
 
 # Provider registry. kind: "ping" (quota rides a completion),
 # "get" (dedicated usage endpoint), "headers" (quota in response
